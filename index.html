@@ -6,21 +6,17 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Nossas Viagens" />
-  <meta name="theme-color" content="#0b0f19" />
+  <meta name="theme-color" content="#020617" />
   <title>Nossas Viagens</title>
 
-  <link href="https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.css" rel="stylesheet" />
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <script src="https://cdn.jsdelivr.net/npm/exifr/dist/lite.umd.js"></script>
 
   <style>
     :root {
-      --bg: #0b0f19;
-      --glass: rgba(15, 23, 42, 0.72);
-      --glass-strong: rgba(15, 23, 42, 0.92);
-      --border: rgba(255, 255, 255, 0.18);
-      --shadow: 0 18px 44px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.18);
-      --blur: blur(26px) saturate(180%);
+      --bg: #020617;
+      --surface: #0f172a;
+      --surface-2: rgba(255, 255, 255, 0.08);
+      --border: rgba(255, 255, 255, 0.12);
       --text: #f8fafc;
       --muted: #94a3b8;
       --blue: #0a84ff;
@@ -28,391 +24,251 @@
       --safe-bottom: env(safe-area-inset-bottom, 0px);
     }
 
-    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation; /* Bloqueia zoom de toque duplo no iPhone */
+    }
 
-    body, html {
-      height: 100%; width: 100%; overflow: hidden;
+    html, body {
+      height: 100%;
+      width: 100%;
       font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", sans-serif;
+      background: var(--bg);
       color: var(--text);
-      background: #020617;
-      overscroll-behavior: none;
       -webkit-font-smoothing: antialiased;
+      -webkit-text-size-adjust: 100%;
+      overflow-x: hidden;
+      overscroll-behavior-y: none;
     }
 
-    #map { width: 100%; height: 100%; background: #020617; }
-
-    .maplibregl-ctrl-bottom-right {
-      right: 14px !important;
-      bottom: calc(96px + var(--safe-bottom)) !important;
-    }
-    .maplibregl-ctrl-group {
-      background: var(--glass) !important;
-      backdrop-filter: var(--blur) !important;
-      -webkit-backdrop-filter: var(--blur) !important;
-      border: 1px solid var(--border) !important;
-      border-radius: 16px !important;
-      box-shadow: var(--shadow) !important;
-      overflow: hidden;
-    }
-    .maplibregl-ctrl-group button {
-      width: 40px !important; height: 40px !important;
-      background: transparent !important;
-      border-bottom: 1px solid rgba(255,255,255,0.1) !important;
-    }
-    .maplibregl-ctrl-icon { filter: invert(1); }
-
+    /* Tela de Login (só aparece se não houver cache nem sessão) */
     #login-screen {
       position: fixed; inset: 0; z-index: 5000;
-      background:
-        radial-gradient(circle at 20% 20%, rgba(10, 132, 255, 0.35), transparent 45%),
-        radial-gradient(circle at 80% 30%, rgba(94, 92, 230, 0.32), transparent 45%),
-        radial-gradient(circle at 50% 85%, rgba(48, 209, 88, 0.2), transparent 50%),
-        #020617;
-      display: flex; align-items: center; justify-content: center; padding: 24px;
+      background: radial-gradient(circle at 20% 20%, rgba(10, 132, 255, 0.25), transparent 45%), #020617;
+      display: none; align-items: center; justify-content: center; padding: 24px;
     }
     .login-card {
-      width: 100%; max-width: 350px; padding: 38px 28px;
-      border-radius: 34px;
-      background: rgba(15, 23, 42, 0.65);
-      backdrop-filter: blur(34px) saturate(180%);
-      -webkit-backdrop-filter: blur(34px) saturate(180%);
-      border: 1px solid rgba(255, 255, 255, 0.22);
-      box-shadow: 0 28px 70px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.25);
-      text-align: center;
-      display: flex; flex-direction: column; align-items: center; gap: 14px;
+      width: 100%; max-width: 340px; padding: 34px 26px; border-radius: 28px;
+      background: rgba(15, 23, 42, 0.9); border: 1px solid var(--border);
+      text-align: center; display: flex; flex-direction: column; align-items: center; gap: 14px;
     }
     .app-icon {
-      width: 74px; height: 74px; border-radius: 22px;
+      width: 68px; height: 68px; border-radius: 20px;
       background: linear-gradient(145deg, #0a84ff, #30d158);
       display: flex; align-items: center; justify-content: center;
-      box-shadow: 0 14px 28px rgba(10, 132, 255, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.5);
     }
-    .login-card h1 { font-size: 26px; font-weight: 700; letter-spacing: -0.03em; }
-    .login-card p { font-size: 14px; color: rgba(248, 250, 252, 0.78); line-height: 1.45; }
+    .login-card h1 { font-size: 24px; font-weight: 700; }
+    .login-card p { font-size: 14px; color: var(--muted); line-height: 1.4; }
 
     .btn-primary {
-      width: 100%; border: none;
-      background: linear-gradient(180deg, #2196ff 0%, #0a84ff 100%);
-      color: #fff; padding: 14px 20px; border-radius: 999px;
-      font-size: 15px; font-weight: 600; letter-spacing: -0.01em;
+      width: 100%; border: none; background: var(--blue); color: #fff;
+      padding: 13px 18px; border-radius: 999px; font-size: 16px; font-weight: 600;
       cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-      box-shadow: 0 10px 26px rgba(10, 132, 255, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.35);
     }
-    .btn-primary:active { transform: scale(0.96); }
-    .btn-primary:disabled { opacity: 0.55; }
+    .btn-primary:active { opacity: 0.85; transform: scale(0.98); }
 
     .btn-soft {
-      border: 1px solid var(--border);
-      background: rgba(255, 255, 255, 0.1);
-      color: #fff; padding: 11px 16px; border-radius: 14px;
-      font-size: 14px; font-weight: 600; cursor: pointer;
-      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-      text-decoration: none;
+      border: 1px solid var(--border); background: var(--surface-2); color: #fff;
+      padding: 8px 13px; border-radius: 12px; font-size: 13px; font-weight: 600; cursor: pointer;
+    }
+    .btn-warn {
+      border: 1px solid rgba(255, 214, 10, 0.45); background: rgba(255, 214, 10, 0.16); color: #ffd60a;
+      padding: 8px 12px; border-radius: 12px; font-size: 12px; font-weight: 700; cursor: pointer;
     }
     .btn-danger {
-      border: 1px solid rgba(255, 69, 58, 0.3);
-      background: rgba(255, 69, 58, 0.16); color: #ff6961;
-      padding: 8px 16px; border-radius: 999px; font-size: 13px; font-weight: 600; cursor: pointer;
+      border: 1px solid rgba(255, 69, 58, 0.35); background: rgba(255, 69, 58, 0.16);
+      color: #ff6961; padding: 8px 16px; border-radius: 999px; font-size: 13px; font-weight: 600; cursor: pointer;
+    }
+
+    /* Topo fixo leve */
+    #app-header {
+      position: sticky; top: 0; z-index: 100;
+      background: rgba(2, 6, 23, 0.96);
+      border-bottom: 1px solid var(--border);
+      padding: calc(12px + var(--safe-top)) 14px 12px;
+      display: none; flex-direction: column; gap: 10px;
+    }
+    .header-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .header-title h1 { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
+    .header-meta { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 8px; margin-top: 2px; }
+    .net-pill {
+      display: inline-flex; align-items: center; gap: 4px;
+      font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px;
+      background: rgba(255,255,255,0.08); color: #e2e8f0;
+    }
+    .net-dot { width: 6px; height: 6px; border-radius: 50%; background: #30d158; }
+    .net-dot.slow { background: #ffd60a; }
+    .net-dot.bad { background: #ff453a; }
+
+    /* font-size: 16px OBRIGATÓRIO para o iPhone NÃO dar zoom ao tocar no campo */
+    .search-input {
+      width: 100%; border: 1px solid var(--border);
+      background: var(--surface); color: #fff;
+      border-radius: 12px; padding: 10px 14px; font-size: 16px; outline: none;
+    }
+
+    #main-content {
+      display: none;
+      padding: 12px 12px calc(96px + var(--safe-bottom));
+      max-width: 720px; margin: 0 auto;
+    }
+
+    .albums-list { display: flex; flex-direction: column; gap: 10px; }
+
+    .album-card {
+      display: flex; align-items: center; gap: 12px;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 16px; padding: 10px; cursor: pointer;
+    }
+    .album-card:active { background: #1e293b; }
+    .album-thumb-wrap {
+      position: relative; width: 64px; height: 64px; flex-shrink: 0;
+      border-radius: 10px; overflow: hidden; background: #1e293b;
+    }
+    .album-thumb-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .album-badge {
+      position: absolute; bottom: 4px; right: 4px;
+      background: rgba(2, 6, 23, 0.85); color: #fff;
+      font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 999px;
+    }
+    .album-info { flex: 1; min-width: 0; }
+    .album-info strong {
+      display: block; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .album-info small { display: block; font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+    /* Grade de fotos estilo nativo do iPhone (padding-bottom 100% nunca esmaga no Safari) */
+    #album-view { display: none; }
+    .album-view-header {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px;
+    }
+    .album-view-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .album-view-left h2 {
+      font-size: 19px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .photo-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 2px;
+      align-content: start;
+    }
+    .photo-tile {
+      position: relative;
+      width: 100%;
+      padding-bottom: 100%; /* Garante quadrado perfeito no iPhone/Safari */
+      background: #1e293b;
+      overflow: hidden;
+      cursor: pointer;
+    }
+    .photo-tile img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    #fab-add {
+      position: fixed; right: 16px; bottom: calc(20px + var(--safe-bottom)); z-index: 200;
+      display: none; align-items: center; gap: 6px;
+      border: none; background: var(--blue); color: #fff;
+      padding: 13px 20px; border-radius: 999px; font-size: 15px; font-weight: 600;
+      box-shadow: 0 10px 26px rgba(10, 132, 255, 0.45); cursor: pointer;
     }
 
     #sync-toast {
-      position: fixed;
-      top: calc(74px + var(--safe-top));
-      left: 50%; transform: translateX(-50%) translateY(-16px);
-      z-index: 2500;
-      background: var(--glass-strong);
-      backdrop-filter: var(--blur);
-      -webkit-backdrop-filter: var(--blur);
-      border: 1px solid var(--border);
-      color: #fff; padding: 9px 16px; border-radius: 999px;
-      font-size: 12px; font-weight: 600;
-      display: flex; align-items: center; gap: 8px;
-      box-shadow: var(--shadow);
-      opacity: 0; pointer-events: none;
-      transition: opacity 0.25s ease, transform 0.25s ease;
+      position: fixed; bottom: calc(78px + var(--safe-bottom)); left: 50%; transform: translateX(-50%);
+      z-index: 300; background: #1e293b; border: 1px solid var(--border); color: #fff;
+      padding: 8px 16px; border-radius: 999px; font-size: 12px; font-weight: 600;
+      display: none; align-items: center; gap: 8px; white-space: nowrap;
     }
-    #sync-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
-    .spinner {
-      width: 12px; height: 12px; border-radius: 50%;
-      border: 2px solid rgba(255,255,255,0.25);
-      border-top-color: var(--blue);
-      animation: spin 0.7s linear infinite;
-    }
-    @keyframes spin { to { transform: rotate(360deg); } }
+    #sync-toast.show { display: flex; }
 
-    #search-wrap {
-      position: fixed;
-      top: calc(12px + var(--safe-top));
-      left: 14px; right: 14px;
-      max-width: 460px; margin: 0 auto;
-      z-index: 1200;
-      display: none; flex-direction: column; gap: 8px;
-    }
-    .search-bar {
-      display: flex; align-items: center; gap: 10px;
-      background: var(--glass);
-      backdrop-filter: var(--blur);
-      -webkit-backdrop-filter: var(--blur);
-      border: 1px solid var(--border);
-      box-shadow: var(--shadow);
-      border-radius: 20px; padding: 10px 14px;
-    }
-    .search-bar input {
-      flex: 1; border: none; background: transparent;
-      font-size: 16px; color: #fff; outline: none;
-    }
-    .search-bar input::placeholder { color: rgba(248, 250, 252, 0.55); }
-    .search-badge {
-      font-size: 12px; font-weight: 700; color: #fff;
-      background: rgba(10, 132, 255, 0.3);
-      border: 1px solid rgba(10, 132, 255, 0.45);
-      padding: 4px 10px; border-radius: 999px; white-space: nowrap;
-    }
-    #search-results {
-      background: var(--glass-strong);
-      backdrop-filter: var(--blur);
-      -webkit-backdrop-filter: var(--blur);
-      border: 1px solid var(--border);
-      border-radius: 18px; box-shadow: var(--shadow);
-      overflow: hidden; display: none; max-height: 240px; overflow-y: auto;
-    }
-    .search-item {
-      padding: 12px 16px;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-      cursor: pointer; display: flex; align-items: center; gap: 10px;
-    }
-    .search-item:last-child { border-bottom: none; }
-    .search-item strong { font-size: 14px; display: block; color: #fff; }
-    .search-item small { font-size: 12px; color: var(--muted); display: block; }
-
-    #bottom-nav {
-      position: fixed;
-      bottom: calc(18px + var(--safe-bottom));
-      left: 50%; transform: translateX(-50%);
-      z-index: 1200;
-      display: none; align-items: center; gap: 6px;
-      padding: 6px; border-radius: 999px;
-      background: var(--glass);
-      backdrop-filter: var(--blur);
-      -webkit-backdrop-filter: var(--blur);
-      border: 1px solid var(--border);
-      box-shadow: var(--shadow);
-    }
-    .nav-btn {
-      border: none; background: transparent; color: rgba(248,250,252,0.7);
-      height: 46px; padding: 0 16px; border-radius: 999px;
-      display: inline-flex; align-items: center; gap: 6px;
-      font-size: 13px; font-weight: 600; cursor: pointer;
-    }
-    .nav-btn.active { background: rgba(255, 255, 255, 0.16); color: #fff; }
-    .nav-btn.add-btn {
-      background: linear-gradient(180deg, #2196ff 0%, #0a84ff 100%);
-      color: #fff; padding: 0 20px;
-      box-shadow: 0 6px 18px rgba(10, 132, 255, 0.4);
-    }
-
-    #pick-banner {
-      position: fixed;
-      top: calc(74px + var(--safe-top)); left: 14px; right: 14px;
-      max-width: 420px; margin: 0 auto; z-index: 1300;
-      background: rgba(10, 132, 255, 0.94); color: #fff;
-      padding: 10px 12px 10px 18px; border-radius: 999px;
-      font-size: 13px; font-weight: 600;
-      display: none; justify-content: space-between; align-items: center;
-      box-shadow: 0 10px 26px rgba(10, 132, 255, 0.4);
-    }
-
-    /* Pop-up do Álbum */
-    #album-backdrop {
-      position: fixed; inset: 0; z-index: 2200;
-      background: rgba(2, 6, 23, 0.55);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      display: flex; align-items: center; justify-content: center;
-      padding: 18px;
-      opacity: 0; pointer-events: none;
-      transition: opacity 0.24s ease;
-    }
-    #album-backdrop.open { opacity: 1; pointer-events: auto; }
-    .album-popup {
-      width: 100%; max-width: 440px; max-height: 82vh;
-      background: rgba(15, 23, 42, 0.9);
-      backdrop-filter: blur(36px) saturate(190%);
-      -webkit-backdrop-filter: blur(36px) saturate(190%);
-      border: 1px solid rgba(255, 255, 255, 0.2);
-      border-radius: 28px; padding: 18px;
-      display: flex; flex-direction: column; gap: 14px;
-      box-shadow: 0 28px 70px rgba(0, 0, 0, 0.6);
-      transform: scale(0.92) translateY(14px);
-      transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
-      position: relative;
-    }
-    #album-backdrop.open .album-popup { transform: scale(1) translateY(0); }
-
-    .album-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
-    .album-header h2 { font-size: 19px; font-weight: 700; color: #fff; }
-    .album-subtitle { font-size: 12px; color: var(--muted); margin-top: 2px; }
-    .album-actions-top { display: flex; align-items: center; gap: 8px; position: relative; }
-
-    .icon-circle-btn {
-      width: 34px; height: 34px; border-radius: 50%;
-      border: 1px solid rgba(255,255,255,0.16);
-      background: rgba(255,255,255,0.1);
-      color: #fff; font-size: 18px; font-weight: 600;
-      display: flex; align-items: center; justify-content: center;
-      cursor: pointer;
-    }
-
-    .more-menu {
-      position: absolute; top: 42px; right: 0; z-index: 20;
-      min-width: 210px;
-      background: rgba(30, 41, 59, 0.98);
-      border: 1px solid rgba(255, 255, 255, 0.2);
-      border-radius: 18px; padding: 6px;
-      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55);
-      display: none; flex-direction: column; gap: 2px;
-    }
-    .more-menu.open { display: flex; }
-    .menu-item {
-      width: 100%; border: none; background: transparent;
-      color: #fff; font-size: 14px; font-weight: 500;
-      padding: 11px 12px; border-radius: 12px;
-      display: flex; align-items: center; gap: 10px;
-      cursor: pointer; text-decoration: none; text-align: left;
-    }
-    .menu-item svg { color: var(--blue); flex-shrink: 0; }
-
-    .album-grid {
-      display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
-      overflow-y: auto; max-height: 58vh;
-    }
-    .album-tile {
-      aspect-ratio: 1 / 1; border-radius: 12px; overflow: hidden;
-      background: rgba(255,255,255,0.06); cursor: pointer;
-    }
-    .album-tile img { width: 100%; height: 100%; object-fit: cover; display: block; }
-
-    /* Gavetas */
+    /* Gaveta de Upload */
     .sheet-backdrop {
       position: fixed; inset: 0; z-index: 2000;
-      background: rgba(2, 6, 23, 0.55);
-      backdrop-filter: blur(8px);
-      -webkit-backdrop-filter: blur(8px);
+      background: rgba(0, 0, 0, 0.72);
       display: none; align-items: flex-end; justify-content: center;
     }
     .sheet-backdrop.open { display: flex; }
     .sheet {
       width: 100%; max-width: 520px; max-height: 86vh; overflow-y: auto;
-      background: rgba(15, 23, 42, 0.96);
-      border-top: 1px solid rgba(255, 255, 255, 0.18);
-      border-radius: 30px 30px 0 0;
-      padding: 10px 20px calc(26px + var(--safe-bottom));
-      display: flex; flex-direction: column; gap: 14px;
+      background: var(--surface); border-top: 1px solid var(--border);
+      border-radius: 26px 26px 0 0;
+      padding: 16px 18px calc(24px + var(--safe-bottom));
+      display: flex; flex-direction: column; gap: 12px;
     }
-    .handle { width: 38px; height: 5px; border-radius: 999px; background: rgba(255, 255, 255, 0.28); margin: 0 auto 2px; }
-    .sheet-header { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
-    .sheet-header h2 { font-size: 20px; font-weight: 700; }
+    .sheet-header { display: flex; justify-content: space-between; align-items: center; }
+    .sheet-header h2 { font-size: 18px; font-weight: 700; }
 
-    .ios-group {
-      background: rgba(255, 255, 255, 0.06);
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      border-radius: 16px; padding: 12px 14px;
-      display: flex; flex-direction: column; gap: 10px;
-    }
-    .ios-label { font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    /* font-size: 16px para evitar zoom automático no iPhone */
     .ios-input, .ios-select {
-      width: 100%; border: 1px solid rgba(255, 255, 255, 0.12);
-      background: rgba(2, 6, 23, 0.7); border-radius: 12px;
-      padding: 12px 14px; font-size: 15px; color: #fff; outline: none;
+      width: 100%; border: 1px solid var(--border);
+      background: #020617; color: #fff; border-radius: 12px;
+      padding: 12px 14px; font-size: 16px; outline: none;
     }
     .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 
     label.file-drop {
-      display: block;
-      border: 1.5px dashed rgba(10, 132, 255, 0.6);
-      background: rgba(10, 132, 255, 0.12);
-      color: #60a5fa; border-radius: 18px;
-      padding: 18px; text-align: center; font-size: 15px; font-weight: 600;
-      cursor: pointer; user-select: none;
+      display: block; border: 1.5px dashed rgba(10, 132, 255, 0.65);
+      background: rgba(10, 132, 255, 0.12); color: #60a5fa;
+      border-radius: 16px; padding: 18px; text-align: center;
+      font-size: 15px; font-weight: 600; cursor: pointer;
     }
     #preview-grid {
-      display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 10px;
+      display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px;
+    }
+    #preview-grid .pv-tile {
+      position: relative; width: 100%; padding-bottom: 100%; border-radius: 6px; overflow: hidden; background: #1e293b;
     }
     #preview-grid img {
-      width: 100%; aspect-ratio: 1 / 1; object-fit: cover; border-radius: 10px;
+      position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block;
     }
 
-    .hint { font-size: 12px; color: var(--muted); line-height: 1.4; }
-    .hint.ok { color: #30d158; font-weight: 600; }
-    .hint.warn { color: #ffd60a; font-weight: 600; }
-
-    .place-item {
-      display: flex; align-items: center; gap: 12px;
-      background: rgba(255, 255, 255, 0.06);
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      padding: 10px; border-radius: 16px; cursor: pointer;
-    }
-    .place-thumb-wrap { position: relative; width: 58px; height: 58px; flex-shrink: 0; }
-    .place-thumb-wrap img { width: 100%; height: 100%; border-radius: 12px; object-fit: cover; background: #1e293b; }
-    .place-count-badge {
-      position: absolute; bottom: -4px; right: -4px;
-      background: var(--blue); color: #fff; font-size: 11px; font-weight: 700;
-      min-width: 20px; height: 20px; padding: 0 5px;
-      border-radius: 999px; border: 2px solid #0f172a;
-      display: flex; align-items: center; justify-content: center;
-    }
-    .place-info { flex: 1; min-width: 0; }
-    .place-info strong { font-size: 15px; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #fff; }
-    .place-info small { font-size: 12px; color: var(--muted); }
-
-    .pin-wrap { position: relative; width: 48px; height: 48px; cursor: pointer; }
-    .photo-pin {
-      width: 48px; height: 48px; border-radius: 50%;
-      border: 3px solid #fff;
-      background-color: #1e293b;
-      background-size: cover; background-position: center;
-      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.55);
-    }
-    .pin-badge {
-      position: absolute; top: -4px; right: -4px;
-      background: var(--blue); color: #fff; font-size: 11px; font-weight: 700;
-      min-width: 21px; height: 21px; padding: 0 5px;
-      border-radius: 999px; border: 2px solid #0f172a;
-      display: flex; align-items: center; justify-content: center;
+    .icon-circle-btn {
+      width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--border);
+      background: rgba(255,255,255,0.1); color: #fff; font-size: 18px;
+      display: flex; align-items: center; justify-content: center; cursor: pointer;
     }
 
-    /* Tela cheia com suporte a arrastar pro lado (swipe) */
+    /* Tela Cheia estilo YouTube + Swipe */
     #lightbox {
-      position: fixed; inset: 0; z-index: 5500;
-      background: rgba(0, 0, 0, 0.96); backdrop-filter: blur(18px);
+      position: fixed; inset: 0; z-index: 5500; background: #000;
       display: none; flex-direction: column; justify-content: space-between;
-      padding: calc(16px + var(--safe-top)) 16px calc(24px + var(--safe-bottom));
+      padding: calc(14px + var(--safe-top)) 14px calc(22px + var(--safe-bottom));
       touch-action: pan-y;
     }
     #lightbox.open { display: flex; }
     .lb-top { display: flex; justify-content: space-between; align-items: center; color: #fff; }
+    .lb-quality-tag {
+      font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 999px;
+      background: rgba(255,255,255,0.14); color: #e2e8f0;
+    }
     .lb-img-wrap {
       flex: 1; display: flex; align-items: center; justify-content: center;
-      position: relative; min-height: 0; padding: 12px 0; overflow: hidden;
-      user-select: none; -webkit-user-select: none;
+      position: relative; min-height: 0; overflow: hidden; user-select: none;
     }
     #lightbox-img {
-      max-width: 100%; max-height: 100%; border-radius: 14px; object-fit: contain;
-      will-change: transform, opacity;
-      transition: transform 0.22s ease, opacity 0.22s ease;
+      max-width: 100%; max-height: 100%; object-fit: contain;
+      will-change: transform, opacity; transition: transform 0.2s ease, opacity 0.2s ease;
     }
     .lb-nav {
       position: absolute; top: 50%; transform: translateY(-50%);
-      width: 42px; height: 42px; border-radius: 50%; border: none;
-      background: rgba(255, 255, 255, 0.16); color: #fff;
-      font-size: 24px; cursor: pointer; display: flex; align-items: center; justify-content: center;
-      z-index: 5;
+      width: 40px; height: 40px; border-radius: 50%; border: none;
+      background: rgba(255,255,255,0.16); color: #fff; font-size: 24px;
+      display: flex; align-items: center; justify-content: center; cursor: pointer; z-index: 5;
     }
     .lb-prev { left: 4px; }
     .lb-next { right: 4px; }
-    .lb-bottom { display: flex; flex-direction: column; align-items: center; gap: 10px; color: #fff; text-align: center; }
-    .lb-caption { font-size: 14px; color: rgba(255, 255, 255, 0.9); }
-    .lb-hint { font-size: 11px; color: rgba(255, 255, 255, 0.5); }
+    .lb-bottom { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
+    .lb-caption { font-size: 14px; color: #f1f5f9; }
+    .lb-actions { display: flex; gap: 10px; align-items: center; }
   </style>
 </head>
 <body>
@@ -420,170 +276,100 @@
   <div id="login-screen">
     <div class="login-card">
       <div class="app-icon">
-        <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-          <circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>
+        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/>
         </svg>
       </div>
       <h1>Nossas Viagens</h1>
-      <p>Nosso mapa privado de fotos. Entre com sua conta Google autorizada para ver e adicionar lugares.</p>
-      <button class="btn-primary" onclick="fazerLogin()">Entrar com Google</button>
-      <p id="login-status" style="font-size:12px; opacity:0.85;"></p>
+      <p>Galeria ultrarrápida conectada ao seu Google Drive. Tudo salvo na nuvem, sem pesar seu celular.</p>
+      <button class="btn-primary" onclick="fazerLogin(false)">Entrar com Google</button>
+      <p id="login-status" style="font-size:12px; color:#94a3b8;"></p>
     </div>
   </div>
 
-  <div id="sync-toast">
-    <div class="spinner" id="sync-spinner"></div>
-    <span id="sync-text">Sincronizando...</span>
-  </div>
-
-  <div id="search-wrap">
-    <div class="search-bar">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-        <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
-      </svg>
-      <input type="text" id="citySearch" placeholder="Buscar cidade ou lugar..." autocomplete="off" oninput="aoDigitarCidade(this.value)" />
-      <span class="search-badge" id="stats-badge">0</span>
-    </div>
-    <div id="search-results"></div>
-  </div>
-
-  <div id="pick-banner">
-    <span>Toque no mapa para marcar</span>
-    <button style="background:rgba(255,255,255,0.22); border:none; color:#fff; padding:6px 12px; border-radius:999px; font-weight:600; font-size:12px;" onclick="cancelarEscolhaLocal()">Cancelar</button>
-  </div>
-
-  <div id="map"></div>
-
-  <div id="bottom-nav">
-    <button class="nav-btn active" id="nav-mapa" onclick="fecharTudo()">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/>
-      </svg>
-      Mapa
-    </button>
-    <button class="nav-btn add-btn" onclick="abrirUpload()">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-        <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
-      </svg>
-      Fotos
-    </button>
-    <button class="nav-btn" id="nav-lugares" onclick="abrirLista()">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/>
-      </svg>
-      Lugares
-    </button>
-  </div>
-
-  <!-- Pop-up do Álbum com "Mais opções" -->
-  <div id="album-backdrop" onclick="if(event.target===this) fecharAlbum()">
-    <div class="album-popup" onclick="fecharMenuOpcoes(event)">
-      <div class="album-header">
-        <div>
-          <h2 id="album-title">Lugar</h2>
-          <div class="album-subtitle" id="album-subtitle">0 fotos</div>
+  <header id="app-header">
+    <div class="header-row">
+      <div class="header-title">
+        <h1>Nossas Viagens</h1>
+        <div class="header-meta">
+          <span id="stats-text">0 álbuns • 0 fotos</span>
+          <span class="net-pill">
+            <span class="net-dot" id="net-dot"></span>
+            <span id="net-label">Auto</span>
+          </span>
         </div>
-        <div class="album-actions-top">
-          <button class="icon-circle-btn" id="btn-more-options" onclick="toggleMenuOpcoes(event)">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
-              <circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/>
-            </svg>
-          </button>
-          <button class="icon-circle-btn" onclick="fecharAlbum()">×</button>
+      </div>
+      <div style="display:flex; gap:6px; align-items:center;">
+        <button class="btn-warn" id="btn-reconnect" style="display:none;" onclick="fazerLogin(false)">Reconectar</button>
+        <button class="btn-soft" onclick="atualizarManual()">Atualizar</button>
+      </div>
+    </div>
+    <input type="text" id="searchInput" class="search-input" placeholder="Buscar viagem ou lugar..." oninput="renderizarAlbuns()" />
+  </header>
 
-          <div class="more-menu" id="more-menu">
-            <button class="menu-item" onclick="adicionarMaisNoAlbumAtual()">
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
-              </svg>
-              Adicionar mais fotos
-            </button>
-            <a class="menu-item" id="album-gmaps" href="#" target="_blank">
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                <polygon points="3 11 22 2 13 21 11 13 3 11"/>
-              </svg>
-              Abrir no Google Maps
-            </a>
+  <main id="main-content">
+    <div id="albums-view">
+      <div class="albums-list" id="albums-list"></div>
+    </div>
+
+    <div id="album-view">
+      <div class="album-view-header">
+        <div class="album-view-left">
+          <button class="icon-circle-btn" onclick="voltarParaAlbuns()">‹</button>
+          <div>
+            <h2 id="album-title">Lugar</h2>
+            <small id="album-subtitle" style="color:var(--muted); font-size:12px;">0 fotos</small>
           </div>
         </div>
+        <button class="btn-soft" onclick="adicionarMaisNoAlbumAtual()">+ Fotos</button>
       </div>
-      <div class="album-grid" id="album-grid"></div>
+      <div class="photo-grid" id="photo-grid"></div>
     </div>
-  </div>
+  </main>
+
+  <button id="fab-add" onclick="abrirUpload()">+ Adicionar</button>
+  <div id="sync-toast"><span id="sync-text">Sincronizando...</span></div>
 
   <!-- Gaveta de Upload -->
-  <div class="sheet-backdrop" id="upload-sheet" onclick="if(event.target===this) fecharTudo()">
+  <div class="sheet-backdrop" id="upload-sheet" onclick="if(event.target===this) fecharUpload()">
     <div class="sheet">
-      <div class="handle"></div>
       <div class="sheet-header">
         <h2 id="upload-title">Adicionar Fotos</h2>
-        <button class="icon-circle-btn" onclick="fecharTudo()">×</button>
+        <button class="icon-circle-btn" onclick="fecharUpload()">×</button>
       </div>
 
-      <label class="file-drop" for="fileInput" id="file-label-box">
-        <span id="file-label">Toque aqui para escolher uma ou várias fotos</span>
+      <label class="file-drop" for="fileInput">
+        <span id="file-label">Toque para escolher uma ou várias fotos</span>
       </label>
       <input type="file" id="fileInput" accept="image/*" multiple style="display:none;" onchange="aoSelecionarFotos(event)" />
       <div id="preview-grid"></div>
-      <div id="gps-status" class="hint">Pesquise uma cidade no topo ou toque em "Marcar".</div>
 
-      <div class="ios-group">
-        <div class="ios-label">Detalhes (aplicado às fotos)</div>
-        <input type="text" class="ios-input" id="tituloInput" placeholder="Título ou cidade (ex: Gramado)" />
-        <div class="row-2">
-          <select class="ios-select" id="mesInput">
-            <option value="">Mês (opcional)</option>
-            <option value="Janeiro">Janeiro</option>
-            <option value="Fevereiro">Fevereiro</option>
-            <option value="Março">Março</option>
-            <option value="Abril">Abril</option>
-            <option value="Maio">Maio</option>
-            <option value="Junho">Junho</option>
-            <option value="Julho">Julho</option>
-            <option value="Agosto">Agosto</option>
-            <option value="Setembro">Setembro</option>
-            <option value="Outubro">Outubro</option>
-            <option value="Novembro">Novembro</option>
-            <option value="Dezembro">Dezembro</option>
-          </select>
-          <select class="ios-select" id="anoInput">
-            <option value="">Ano (opcional)</option>
-          </select>
-        </div>
+      <input type="text" class="ios-input" id="tituloInput" placeholder="Nome da viagem ou lugar (ex: Gramado)" />
+      <div class="row-2">
+        <select class="ios-select" id="mesInput">
+          <option value="">Mês (opcional)</option>
+          <option value="Janeiro">Janeiro</option><option value="Fevereiro">Fevereiro</option>
+          <option value="Março">Março</option><option value="Abril">Abril</option>
+          <option value="Maio">Maio</option><option value="Junho">Junho</option>
+          <option value="Julho">Julho</option><option value="Agosto">Agosto</option>
+          <option value="Setembro">Setembro</option><option value="Outubro">Outubro</option>
+          <option value="Novembro">Novembro</option><option value="Dezembro">Dezembro</option>
+        </select>
+        <select class="ios-select" id="anoInput">
+          <option value="">Ano (opcional)</option>
+        </select>
       </div>
 
-      <div class="ios-group">
-        <div class="ios-label">Localização padrão</div>
-        <div style="display:flex; gap:8px;">
-          <input type="text" class="ios-input" id="coordInput" placeholder="Nenhuma selecionada" readonly style="flex:1;" />
-          <button type="button" class="btn-soft" onclick="ativarEscolhaNoMapa()">Marcar</button>
-        </div>
-      </div>
-
-      <button class="btn-primary" id="btnSalvar" onclick="enviarFotosOtimista()">Salvar no Mapa</button>
+      <button class="btn-primary" onclick="enviarFotosOtimista()">Salvar no Drive</button>
     </div>
   </div>
 
-  <div class="sheet-backdrop" id="list-sheet" onclick="if(event.target===this) fecharTudo()">
-    <div class="sheet">
-      <div class="handle"></div>
-      <div class="sheet-header">
-        <h2>Lugares Visitados</h2>
-        <button class="icon-circle-btn" onclick="fecharTudo()">×</button>
-      </div>
-      <div style="display:flex; justify-content:space-between; align-items:center;">
-        <span class="hint" id="list-count">0 lugares • 0 fotos</span>
-        <button class="btn-soft" style="padding:6px 12px; font-size:12px;" onclick="fecharTudo(); ajustarZoomTotal();">Ver todos</button>
-      </div>
-      <div id="places-list" style="display:flex; flex-direction:column; gap:10px;"></div>
-    </div>
-  </div>
-
-  <!-- Tela Cheia (Swipe para esquerda/direita + alta qualidade sob demanda) -->
+  <!-- Tela Cheia estilo YouTube + Swipe -->
   <div id="lightbox">
     <div class="lb-top">
       <span id="lb-counter" style="font-size:14px; font-weight:600;">1 / 1</span>
-      <button class="icon-circle-btn" onclick="fecharTelaCheia()">×</button>
+      <span class="lb-quality-tag" id="lb-quality">Auto</span>
+      <button class="icon-circle-btn" onclick="fecharLightbox()">×</button>
     </div>
     <div class="lb-img-wrap" id="lb-swipe-area">
       <button class="lb-nav lb-prev" id="lb-prev" onclick="navegarLightbox(-1)">‹</button>
@@ -591,35 +377,39 @@
       <button class="lb-nav lb-next" id="lb-next" onclick="navegarLightbox(1)">›</button>
     </div>
     <div class="lb-bottom">
-      <div class="lb-caption" id="lightbox-caption"></div>
-      <div class="lb-hint" id="lb-swipe-hint">Deslize para o lado para ver as outras fotos</div>
-      <button class="btn-danger" onclick="excluirFotoAtualLightbox()">Excluir esta foto</button>
+      <div class="lb-caption" id="lb-caption"></div>
+      <div class="lb-actions">
+        <button class="btn-soft" id="btn-hd" onclick="forcarAltaQualidade()">Carregar HD</button>
+        <button class="btn-danger" onclick="excluirFotoAtual()">Excluir</button>
+      </div>
     </div>
   </div>
-
-  <script src="https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.js"></script>
 
   <script>
     const CLIENT_ID = "1006156079127-u6h5038bpijgudcelhi709rr81hqmqoi.apps.googleusercontent.com";
     const SCOPES = "https://www.googleapis.com/auth/drive";
     const FOLDER_NAME = "MapaFotosPrivado";
-    const CACHE_KEY = "viagem_cache_meta";
+
+    const CACHE_KEY = "viagem_galeria_cache_v2";
+    const TOKEN_KEY = "viagem_google_token";
+    const TOKEN_EXP_KEY = "viagem_google_token_exp";
+    const FOLDER_KEY = "viagem_google_folder_id";
 
     let accessToken = null;
-    let folderId = null;
+    let folderId = localStorage.getItem(FOLDER_KEY) || null;
     let fotosCarregadas = [];
     let albuns = [];
     let albumAtual = null;
     let lbIndex = 0;
-
-    let mapMarkers = [];
-    let selectedLatLng = null;
-    let escolhendoLocal = false;
-    let tempMarker = null;
-    let searchTimer = null;
     let arquivosSelecionados = [];
+    let tokenClient = null;
 
-    (function preencherAnos() {
+    // Bloqueia gesto de pinça acidental no Safari (iPhone)
+    document.addEventListener("gesturestart", (e) => e.preventDefault(), { passive: false });
+    document.addEventListener("gesturechange", (e) => e.preventDefault(), { passive: false });
+
+    // Preenche anos
+    (function () {
       const sel = document.getElementById("anoInput");
       const atual = new Date().getFullYear();
       for (let y = atual; y >= 2000; y--) {
@@ -629,45 +419,47 @@
       }
     })();
 
-    const cleanSatelliteStyle = {
-      version: 8,
-      sources: {
-        "raster-tiles": {
-          type: "raster",
-          tiles: ["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"],
-          tileSize: 256
-        }
-      },
-      layers: [{ id: "simple-tiles", type: "raster", source: "raster-tiles", minzoom: 0, maxzoom: 20 }]
-    };
+    // Qualidade adaptativa estilo YouTube
+    function obterPerfilRede() {
+      const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+      if (!conn) return { label: "Auto", thumbSize: 320, previewSize: 800, autoHD: false, cls: "" };
 
-    const map = new maplibregl.Map({
-      container: "map",
-      style: cleanSatelliteStyle,
-      center: [-51.925, -14.235],
-      zoom: 3.5,
-      doubleClickZoom: false
-    });
-    map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "bottom-right");
+      const type = conn.effectiveType || "4g";
+      const saveData = Boolean(conn.saveData);
+      const downlink = typeof conn.downlink === "number" ? conn.downlink : 5;
 
-    map.on("click", (e) => {
-      if (!escolhendoLocal) return;
-      definirLocal(e.lngLat.lat, e.lngLat.lng, "Local marcado no mapa.");
-      cancelarEscolhaLocal();
-      document.getElementById("upload-sheet").classList.add("open");
-    });
-
-    function definirLocal(lat, lng, msg) {
-      selectedLatLng = { lat, lng };
-      document.getElementById("coordInput").value = `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
-      if (tempMarker) tempMarker.remove();
-      tempMarker = new maplibregl.Marker({ color: "#0a84ff" }).setLngLat([lng, lat]).addTo(map);
-      const st = document.getElementById("gps-status");
-      st.textContent = msg;
-      st.className = "hint ok";
+      if (saveData || type === "slow-2g" || type === "2g" || downlink < 0.7) {
+        return { label: "Econômico", thumbSize: 160, previewSize: 480, autoHD: false, cls: "bad" };
+      }
+      if (type === "3g" || downlink < 2.5) {
+        return { label: "Médio", thumbSize: 260, previewSize: 720, autoHD: false, cls: "slow" };
+      }
+      return { label: "Rápido", thumbSize: 400, previewSize: 1200, autoHD: true, cls: "" };
     }
 
-    function salvarCacheLeve() {
+    function atualizarIndicadorRede() {
+      const p = obterPerfilRede();
+      document.getElementById("net-label").textContent = p.label;
+      document.getElementById("net-dot").className = "net-dot " + p.cls;
+    }
+    if (navigator.connection) navigator.connection.addEventListener("change", atualizarIndicadorRede);
+
+    function ajustarTamanhoThumb(url, size) {
+      if (!url) return "";
+      if (/=s\d+/.test(url)) return url.replace(/=s\d+/, `=s${size}`);
+      return url;
+    }
+
+    let toastTimer = null;
+    function mostrarToast(texto, ms = 0) {
+      const el = document.getElementById("sync-toast");
+      document.getElementById("sync-text").textContent = texto;
+      el.classList.add("show");
+      clearTimeout(toastTimer);
+      if (ms > 0) toastTimer = setTimeout(() => el.classList.remove("show"), ms);
+    }
+
+    function salvarCache() {
       try {
         const leve = fotosCarregadas
           .filter(f => !String(f.id).startsWith("temp_"))
@@ -675,100 +467,112 @@
             id: f.id,
             titulo: f.titulo,
             periodo: f.periodo,
-            lat: f.lat,
-            lng: f.lng,
-            imgUrl: f.imgUrl,
-            fullUrl: null
+            baseThumb: f.baseThumb
           }));
         localStorage.setItem(CACHE_KEY, JSON.stringify(leve));
       } catch {}
     }
 
-    let toastTimer = null;
-    function mostrarToast(texto, carregando = true, autoHideMs = 0) {
-      const el = document.getElementById("sync-toast");
-      document.getElementById("sync-text").textContent = texto;
-      document.getElementById("sync-spinner").style.display = carregando ? "block" : "none";
-      el.classList.add("show");
-      clearTimeout(toastTimer);
-      if (autoHideMs > 0) {
-        toastTimer = setTimeout(() => el.classList.remove("show"), autoHideMs);
-      }
+    function mostrarAppPrincipal() {
+      document.getElementById("login-screen").style.display = "none";
+      document.getElementById("app-header").style.display = "flex";
+      document.getElementById("main-content").style.display = "block";
+      document.getElementById("fab-add").style.display = "inline-flex";
+      atualizarIndicadorRede();
     }
 
-    function aoDigitarCidade(texto) {
-      clearTimeout(searchTimer);
-      const box = document.getElementById("search-results");
-      if (texto.trim().length < 2) {
-        box.style.display = "none";
+    function salvarToken(token, expiresInSec) {
+      accessToken = token;
+      const exp = Date.now() + (Number(expiresInSec || 3500) - 120) * 1000;
+      localStorage.setItem(TOKEN_KEY, token);
+      localStorage.setItem(TOKEN_EXP_KEY, String(exp));
+      document.getElementById("btn-reconnect").style.display = "none";
+    }
+
+    function tokenValido() {
+      const t = localStorage.getItem(TOKEN_KEY);
+      const exp = Number(localStorage.getItem(TOKEN_EXP_KEY) || 0);
+      return t && Date.now() < exp ? t : null;
+    }
+
+    function inicializarGoogleClient() {
+      if (!window.google || !google.accounts || !google.accounts.oauth2) return false;
+      if (!tokenClient) {
+        tokenClient = google.accounts.oauth2.initTokenClient({
+          client_id: CLIENT_ID,
+          scope: SCOPES,
+          callback: async (res) => {
+            if (res.error) {
+              // Se a renovação silenciosa falhar, mantém o app aberto com o cache e mostra botão discreto
+              if (fotosCarregadas.length > 0) {
+                mostrarAppPrincipal();
+                document.getElementById("btn-reconnect").style.display = "inline-flex";
+              } else {
+                document.getElementById("login-screen").style.display = "flex";
+                document.getElementById("login-status").textContent = "Toque para reconectar sua conta.";
+              }
+              return;
+            }
+            salvarToken(res.access_token, res.expires_in);
+            mostrarAppPrincipal();
+            if (!folderId) await prepararPasta();
+            await carregarFotos(false);
+          }
+        });
+      }
+      return true;
+    }
+
+    function fazerLogin(silencioso = false) {
+      if (!inicializarGoogleClient()) {
+        setTimeout(() => fazerLogin(silencioso), 400);
         return;
       }
-      searchTimer = setTimeout(async () => {
+      if (!silencioso) {
+        const st = document.getElementById("login-status");
+        if (st) st.textContent = "Conectando...";
+      }
+      tokenClient.requestAccessToken({ prompt: silencioso ? "none" : "" });
+    }
+
+    // Boot automático ao abrir o app (não desloga mais!)
+    window.addEventListener("load", async () => {
+      const rawCache = localStorage.getItem(CACHE_KEY);
+      const temCache = Boolean(rawCache && rawCache.length > 4);
+      if (temCache) {
         try {
-          const url = `https://nominatim.openstreetmap.org/search?format=json&limit=5&accept-language=pt-BR&q=${encodeURIComponent(texto)}`;
-          const res = await fetch(url);
-          const itens = await res.json();
-          if (!itens.length) {
-            box.innerHTML = `<div class="search-item"><small>Nenhum lugar encontrado.</small></div>`;
-            box.style.display = "block";
-            return;
-          }
-          box.innerHTML = itens.map(it => {
-            const nomeCurto = it.display_name.split(",")[0].replace(/'/g, "");
-            const resto = it.display_name.split(",").slice(1, 3).join(", ").replace(/'/g, "");
-            return `
-              <div class="search-item" onclick="selecionarCidade(${it.lat}, ${it.lon}, '${nomeCurto}')">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0a84ff" stroke-width="2.2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
-                <div><strong>${nomeCurto}</strong><small>${resto}</small></div>
-              </div>
-            `;
-          }).join("");
-          box.style.display = "block";
-        } catch {
-          box.style.display = "none";
-        }
-      }, 320);
-    }
+          fotosCarregadas = JSON.parse(rawCache).map(it => ({ ...it, localUrl: null, fullUrl: null }));
+          mostrarAppPrincipal();
+          atualizarDados();
+        } catch {}
+      }
 
-    function selecionarCidade(lat, lng, nome) {
-      document.getElementById("search-results").style.display = "none";
-      document.getElementById("citySearch").value = nome;
-      map.flyTo({ center: [lng, lat], zoom: 13, duration: 900 });
-      document.getElementById("upload-title").textContent = "Adicionar Fotos";
-      definirLocal(lat, lng, `Cidade selecionada: ${nome}`);
-      document.getElementById("tituloInput").value = nome;
-      abrirUpload();
-    }
-
-    function fazerLogin() {
-      const status = document.getElementById("login-status");
-      status.textContent = "Conectando com o Google...";
-      const tokenClient = google.accounts.oauth2.initTokenClient({
-        client_id: CLIENT_ID,
-        scope: SCOPES,
-        callback: async (res) => {
-          if (res.error) {
-            status.textContent = "Erro no login: " + res.error;
-            return;
-          }
-          accessToken = res.access_token;
-          document.getElementById("login-screen").style.display = "none";
-          document.getElementById("search-wrap").style.display = "flex";
-          document.getElementById("bottom-nav").style.display = "flex";
-          await prepararPasta();
-          await carregarFotos();
-        }
-      });
-      tokenClient.requestAccessToken();
-    }
+      const valido = tokenValido();
+      if (valido) {
+        accessToken = valido;
+        mostrarAppPrincipal();
+        if (!folderId) await prepararPasta();
+        await carregarFotos(false);
+      } else if (temCache) {
+        // Mostra o botão discreto e tenta renovar silenciosamente em segundo plano
+        document.getElementById("btn-reconnect").style.display = "inline-flex";
+        setTimeout(() => fazerLogin(true), 600);
+      } else {
+        document.getElementById("login-screen").style.display = "flex";
+      }
+    });
 
     async function prepararPasta() {
+      if (!accessToken) return;
       const q = `name='${FOLDER_NAME}' and mimeType='application/vnd.google-apps.folder' and trashed=false`;
-      const res = await fetch(`https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(q)}&fields=files(id,name,sharedWithMeTime)`, {
+      const res = await fetch(`https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(q)}&fields=files(id,sharedWithMeTime)`, {
         headers: { Authorization: `Bearer ${accessToken}` }
       });
+      if (res.status === 401) {
+        document.getElementById("btn-reconnect").style.display = "inline-flex";
+        return;
+      }
       const data = await res.json();
-
       if (data.files && data.files.length > 0) {
         const compartilhada = data.files.find(f => f.sharedWithMeTime);
         folderId = (compartilhada || data.files[0]).id;
@@ -781,115 +585,217 @@
         const newFolder = await createRes.json();
         folderId = newFolder.id;
       }
+      if (folderId) localStorage.setItem(FOLDER_KEY, folderId);
     }
 
-    async function aoSelecionarFotos(event) {
-      const files = Array.from(event.target.files || []);
-      if (!files.length) return;
+    function atualizarManual() {
+      if (!tokenValido()) {
+        fazerLogin(false);
+        return;
+      }
+      carregarFotos(true);
+    }
 
-      arquivosSelecionados = files.map(file => ({
-        file,
-        url: URL.createObjectURL(file),
-        lat: null,
-        lng: null
+    async function carregarFotos(forcarToast) {
+      if (!folderId || !accessToken) return;
+      if (forcarToast) mostrarToast("Atualizando do Drive...");
+
+      const q = `'${folderId}' in parents and trashed=false and mimeType contains 'image/'`;
+      const res = await fetch(
+        `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(q)}&fields=files(id,name,description,appProperties,thumbnailLink)&pageSize=200`,
+        { headers: { Authorization: `Bearer ${accessToken}` } }
+      );
+      if (res.status === 401) {
+        document.getElementById("btn-reconnect").style.display = "inline-flex";
+        if (forcarToast) mostrarToast("Toque em Reconectar", 2500);
+        return;
+      }
+      const data = await res.json();
+      const files = data.files || [];
+
+      fotosCarregadas = files.map(file => ({
+        id: file.id,
+        titulo: file.description || file.name,
+        periodo: file.appProperties?.periodo || "",
+        baseThumb: file.thumbnailLink || "",
+        localUrl: null,
+        fullUrl: null
       }));
 
-      const grid = document.getElementById("preview-grid");
-      grid.innerHTML = "";
-      arquivosSelecionados.slice(0, 8).forEach(item => {
-        const img = document.createElement("img");
-        img.src = item.url;
-        grid.appendChild(img);
-      });
+      salvarCache();
+      atualizarDados();
+      if (forcarToast) mostrarToast("Atualizado ✓", 1800);
+    }
 
-      document.getElementById("file-label").textContent =
-        files.length === 1 ? "1 foto pronta (toque para trocar)" : `${files.length} fotos prontas (toque para trocar)`;
+    function montarAlbuns() {
+      const mapa = new Map();
+      for (const f of fotosCarregadas) {
+        const key = (f.titulo || "viagem").toLowerCase().trim();
+        if (!mapa.has(key)) {
+          mapa.set(key, { key, titulo: f.titulo || "Viagem", periodo: f.periodo || "", fotos: [] });
+        }
+        const alb = mapa.get(key);
+        alb.fotos.push(f);
+        if (!alb.periodo && f.periodo) alb.periodo = f.periodo;
+      }
+      return Array.from(mapa.values());
+    }
 
-      const gpsStatus = document.getElementById("gps-status");
-      if (selectedLatLng) {
-        gpsStatus.textContent = `Pronto! Usando o local escolhido para as ${files.length} fotos.`;
-        gpsStatus.className = "hint ok";
+    function atualizarDados() {
+      albuns = montarAlbuns();
+      document.getElementById("stats-text").textContent =
+        `${albuns.length} ${albuns.length === 1 ? "álbum" : "álbuns"} • ${fotosCarregadas.length} ${fotosCarregadas.length === 1 ? "foto" : "fotos"}`;
+      renderizarAlbuns();
+
+      if (albumAtual) {
+        const atualizado = albuns.find(a => a.key === albumAtual.key);
+        if (atualizado) {
+          albumAtual = atualizado;
+          renderizarGradeAlbum();
+        } else {
+          voltarParaAlbuns();
+        }
+      }
+    }
+
+    function urlParaExibicao(foto, size) {
+      if (foto.localUrl) return foto.localUrl;
+      if (foto.fullUrl && size >= 800) return foto.fullUrl;
+      return ajustarTamanhoThumb(foto.baseThumb, size);
+    }
+
+    function renderizarAlbuns() {
+      const termo = document.getElementById("searchInput").value.trim().toLowerCase();
+      const perfil = obterPerfilRede();
+      const filtrados = termo ? albuns.filter(a => a.titulo.toLowerCase().includes(termo)) : albuns;
+
+      const list = document.getElementById("albums-list");
+      if (!filtrados.length) {
+        list.innerHTML = `<p style="text-align:center; color:#94a3b8; padding:32px 12px;">Nenhuma foto encontrada.</p>`;
         return;
       }
 
-      gpsStatus.textContent = "Verificando GPS...";
-      gpsStatus.className = "hint";
-      try {
-        const exif = await Promise.race([
-          exifr.parse(files[0], ["latitude", "longitude"]),
-          new Promise((_, rej) => setTimeout(() => rej("timeout"), 1500))
-        ]);
-        if (exif && exif.latitude && exif.longitude) {
-          arquivosSelecionados.forEach(a => { a.lat = exif.latitude; a.lng = exif.longitude; });
-          gpsStatus.textContent = "GPS detectado automaticamente! Pode salvar.";
-          gpsStatus.className = "hint ok";
-          return;
-        }
-      } catch {}
+      list.innerHTML = filtrados.map(alb => {
+        const capa = urlParaExibicao(alb.fotos[0], perfil.thumbSize);
+        const qtd = alb.fotos.length;
+        return `
+          <div class="album-card" onclick="abrirAlbum('${alb.key.replace(/'/g, "\\'")}')">
+            <div class="album-thumb-wrap">
+              <img src="${capa}" loading="lazy" decoding="async" alt="" />
+              ${qtd > 1 ? `<span class="album-badge">${qtd}</span>` : ""}
+            </div>
+            <div class="album-info">
+              <strong>${alb.titulo}</strong>
+              <small>${qtd} ${qtd === 1 ? "foto" : "fotos"}${alb.periodo ? " • " + alb.periodo : ""}</small>
+            </div>
+            <span style="color:#64748b; font-size:20px; padding-right:4px;">›</span>
+          </div>
+        `;
+      }).join("");
+    }
 
-      gpsStatus.textContent = "Sem GPS detectado. Toque em 'Marcar' ou pesquise a cidade.";
-      gpsStatus.className = "hint warn";
+    function abrirAlbum(key) {
+      const alb = albuns.find(a => a.key === key);
+      if (!alb) return;
+      albumAtual = alb;
+      document.getElementById("albums-view").style.display = "none";
+      document.getElementById("album-view").style.display = "block";
+      renderizarGradeAlbum();
+      window.scrollTo(0, 0);
+    }
+
+    function renderizarGradeAlbum() {
+      if (!albumAtual) return;
+      const perfil = obterPerfilRede();
+      document.getElementById("album-title").textContent = albumAtual.titulo;
+      const qtd = albumAtual.fotos.length;
+      document.getElementById("album-subtitle").textContent =
+        `${qtd} ${qtd === 1 ? "foto" : "fotos"}${albumAtual.periodo ? " • " + albumAtual.periodo : ""}`;
+
+      document.getElementById("photo-grid").innerHTML = albumAtual.fotos.map((f, idx) => `
+        <div class="photo-tile" onclick="abrirLightbox(${idx})">
+          <img src="${urlParaExibicao(f, perfil.thumbSize)}" loading="lazy" decoding="async" alt="" />
+        </div>
+      `).join("");
+    }
+
+    function voltarParaAlbuns() {
+      albumAtual = null;
+      document.getElementById("album-view").style.display = "none";
+      document.getElementById("albums-view").style.display = "block";
+    }
+
+    function abrirUpload() {
+      if (!tokenValido()) {
+        fazerLogin(false);
+        return;
+      }
+      document.getElementById("upload-title").textContent = "Adicionar Fotos";
+      document.getElementById("upload-sheet").classList.add("open");
+    }
+
+    function adicionarMaisNoAlbumAtual() {
+      if (!albumAtual) return;
+      if (!tokenValido()) {
+        fazerLogin(false);
+        return;
+      }
+      document.getElementById("upload-title").textContent = `Mais fotos em ${albumAtual.titulo}`;
+      document.getElementById("tituloInput").value = albumAtual.titulo;
+      document.getElementById("upload-sheet").classList.add("open");
+    }
+
+    function fecharUpload() {
+      document.getElementById("upload-sheet").classList.remove("open");
+    }
+
+    function aoSelecionarFotos(event) {
+      const files = Array.from(event.target.files || []);
+      if (!files.length) return;
+      arquivosSelecionados = files.map(file => ({ file, url: URL.createObjectURL(file) }));
+
+      const grid = document.getElementById("preview-grid");
+      grid.innerHTML = arquivosSelecionados.slice(0, 8)
+        .map(item => `<div class="pv-tile"><img src="${item.url}" alt="" /></div>`)
+        .join("");
+
+      document.getElementById("file-label").textContent =
+        files.length === 1 ? "1 foto pronta (toque para trocar)" : `${files.length} fotos prontas (toque para trocar)`;
     }
 
     function enviarFotosOtimista() {
-      if (!arquivosSelecionados.length) return alert("Escolha pelo menos uma foto primeiro.");
-
-      const fallbackLat = arquivosSelecionados[0].lat;
-      const fallbackLng = arquivosSelecionados[0].lng;
-      if (!selectedLatLng && !(fallbackLat && fallbackLng)) {
-        return alert("Toque em 'Marcar' no mapa ou pesquise uma cidade no topo antes de salvar.");
-      }
-
+      if (!arquivosSelecionados.length) return alert("Escolha pelo menos uma foto.");
       const titulo = document.getElementById("tituloInput").value.trim() || "Viagem";
       const mes = document.getElementById("mesInput").value;
       const ano = document.getElementById("anoInput").value;
-      const dataTexto = [mes, ano].filter(Boolean).join(" de ");
-      const localPadrao = selectedLatLng ? { ...selectedLatLng } : { lat: fallbackLat, lng: fallbackLng };
+      const periodo = [mes, ano].filter(Boolean).join(" de ");
 
-      const lote = arquivosSelecionados.map((item, idx) => {
-        const lat = item.lat || localPadrao.lat;
-        const lng = item.lng || localPadrao.lng;
-        const tempId = `temp_${Date.now()}_${idx}`;
-        const objLocal = { id: tempId, titulo, periodo: dataTexto, lat, lng, imgUrl: item.url, fullUrl: item.url };
-        fotosCarregadas.push(objLocal);
-        return { file: item.file, lat, lng, objLocal };
+      const lote = arquivosSelecionados.map((item, i) => {
+        const objLocal = {
+          id: `temp_${Date.now()}_${i}`,
+          titulo, periodo, baseThumb: "", localUrl: item.url, fullUrl: item.url
+        };
+        fotosCarregadas.unshift(objLocal);
+        return { file: item.file, objLocal };
       });
 
-      if (tempMarker) tempMarker.remove();
       document.getElementById("fileInput").value = "";
       document.getElementById("preview-grid").innerHTML = "";
-      document.getElementById("file-label").textContent = "Toque aqui para escolher uma ou várias fotos";
-      document.getElementById("tituloInput").value = "";
-      document.getElementById("mesInput").value = "";
-      document.getElementById("anoInput").value = "";
-      document.getElementById("coordInput").value = "";
+      document.getElementById("file-label").textContent = "Toque para escolher uma ou várias fotos";
       arquivosSelecionados = [];
-      selectedLatLng = null;
 
-      atualizarMapaELista();
-      fecharTudo();
-
-      map.flyTo({ center: [localPadrao.lng, localPadrao.lat], zoom: Math.max(map.getZoom(), 13), duration: 700 });
-      uploadEmSegundoPlano(lote, titulo, dataTexto);
+      fecharUpload();
+      atualizarDados();
+      uploadEmSegundoPlano(lote, titulo, periodo);
     }
 
-    async function uploadEmSegundoPlano(lote, titulo, dataTexto) {
+    async function uploadEmSegundoPlano(lote, titulo, periodo) {
       const total = lote.length;
       let enviadas = 0;
-      mostrarToast(`Enviando 0/${total} no Drive...`, true);
+      mostrarToast(`Enviando 0/${total}...`);
 
-      for (let i = 0; i < total; i++) {
-        const item = lote[i];
-        const metadata = {
-          name: item.file.name,
-          parents: [folderId],
-          description: titulo,
-          appProperties: {
-            lat: item.lat.toString(),
-            lng: item.lng.toString(),
-            periodo: dataTexto
-          }
-        };
+      for (const item of lote) {
+        const metadata = { name: item.file.name, parents: [folderId], description: titulo, appProperties: { periodo } };
         const form = new FormData();
         form.append("metadata", new Blob([JSON.stringify(metadata)], { type: "application/json" }));
         form.append("file", item.file);
@@ -903,170 +809,21 @@
           if (res.ok) {
             const created = await res.json();
             item.objLocal.id = created.id;
-            if (created.thumbnailLink) {
-              item.objLocal.imgUrl = created.thumbnailLink.replace(/=s\d+/, "=s400");
-            }
+            item.objLocal.baseThumb = created.thumbnailLink || "";
             enviadas++;
-            mostrarToast(`Enviando ${enviadas}/${total}...`, true);
+            mostrarToast(`Enviando ${enviadas}/${total}...`);
           }
         } catch {}
       }
 
-      salvarCacheLeve();
-
-      if (enviadas === total) {
-        mostrarToast(`${enviadas} ${enviadas === 1 ? "foto salva" : "fotos salvas"} ✓`, false, 2400);
-      } else {
-        mostrarToast(`${enviadas} de ${total} salvas`, false, 3000);
-      }
+      salvarCache();
+      mostrarToast(`${enviadas}/${total} salvas no Drive ✓`, 2400);
     }
 
-    function montarAlbuns(fotos) {
-      const mapa = new Map();
-      for (const f of fotos) {
-        const key = `${f.titulo.toLowerCase().trim()}_${f.lat.toFixed(3)}_${f.lng.toFixed(3)}`;
-        if (!mapa.has(key)) {
-          mapa.set(key, { key, titulo: f.titulo, periodo: f.periodo || "", lat: f.lat, lng: f.lng, fotos: [] });
-        }
-        const alb = mapa.get(key);
-        alb.fotos.push(f);
-        if (!alb.periodo && f.periodo) alb.periodo = f.periodo;
-      }
-      return Array.from(mapa.values());
-    }
-
-    function atualizarMapaELista() {
-      mapMarkers.forEach(m => m.remove());
-      mapMarkers = [];
-      albuns = montarAlbuns(fotosCarregadas);
-
-      for (const alb of albuns) {
-        const capa = alb.fotos[0].imgUrl || "";
-        const qtd = alb.fotos.length;
-        const badgeHtml = qtd > 1 ? `<div class="pin-badge">${qtd}</div>` : "";
-
-        const el = document.createElement("div");
-        el.className = "pin-wrap";
-        el.innerHTML = `<div class="photo-pin" style="background-image:url('${capa}')"></div>${badgeHtml}`;
-        el.addEventListener("click", (e) => {
-          e.stopPropagation();
-          abrirAlbum(alb);
-        });
-
-        const marker = new maplibregl.Marker({ element: el })
-          .setLngLat([alb.lng, alb.lat])
-          .addTo(map);
-        mapMarkers.push(marker);
-      }
-
-      document.getElementById("stats-badge").textContent = fotosCarregadas.length;
-      document.getElementById("list-count").textContent =
-        `${albuns.length} ${albuns.length === 1 ? "lugar" : "lugares"} • ${fotosCarregadas.length} ${fotosCarregadas.length === 1 ? "foto" : "fotos"}`;
-      renderizarLista();
-    }
-
-    // Carregamento ultrarrápido com cache no localStorage + thumbnailLink do Drive
-    async function carregarFotos() {
-      const cacheStr = localStorage.getItem(CACHE_KEY);
-      if (cacheStr) {
-        try {
-          const cached = JSON.parse(cacheStr);
-          if (Array.isArray(cached) && cached.length > 0) {
-            fotosCarregadas = cached;
-            atualizarMapaELista();
-            ajustarZoomTotal();
-          }
-        } catch {}
-      } else {
-        document.getElementById("stats-badge").textContent = "...";
-      }
-
-      const q = `'${folderId}' in parents and trashed=false`;
-      const res = await fetch(
-        `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(q)}&fields=files(id,name,description,appProperties,thumbnailLink)&pageSize=200`,
-        { headers: { Authorization: `Bearer ${accessToken}` } }
-      );
-      const data = await res.json();
-      const files = (data.files || []).filter(f => f.appProperties?.lat && f.appProperties?.lng);
-
-      fotosCarregadas = files.map(file => ({
-        id: file.id,
-        titulo: file.description || file.name,
-        periodo: file.appProperties.periodo || "",
-        lat: parseFloat(file.appProperties.lat),
-        lng: parseFloat(file.appProperties.lng),
-        imgUrl: file.thumbnailLink ? file.thumbnailLink.replace(/=s\d+/, "=s400") : "",
-        fullUrl: null
-      }));
-
-      salvarCacheLeve();
-      atualizarMapaELista();
-      if (fotosCarregadas.length > 0 && !cacheStr) ajustarZoomTotal();
-    }
-
-    function abrirAlbum(alb) {
-      fecharTudo();
-      albumAtual = alb;
-      document.getElementById("album-title").textContent = alb.titulo;
-      const qtdTxt = `${alb.fotos.length} ${alb.fotos.length === 1 ? "foto" : "fotos"}`;
-      document.getElementById("album-subtitle").textContent = alb.periodo ? `${qtdTxt} • ${alb.periodo}` : qtdTxt;
-      document.getElementById("album-gmaps").href = `https://www.google.com/maps?q=${alb.lat},${alb.lng}`;
-
-      const grid = document.getElementById("album-grid");
-      grid.innerHTML = alb.fotos.map((f, idx) => `
-        <div class="album-tile" onclick="abrirLightbox(${idx})">
-          <img src="${f.imgUrl}" alt="${f.titulo}" loading="lazy" />
-        </div>
-      `).join("");
-
-      document.getElementById("more-menu").classList.remove("open");
-      document.getElementById("album-backdrop").classList.add("open");
-    }
-
-    function fecharAlbum() {
-      document.getElementById("album-backdrop").classList.remove("open");
-      document.getElementById("more-menu").classList.remove("open");
-    }
-
-    function toggleMenuOpcoes(e) {
-      e.stopPropagation();
-      document.getElementById("more-menu").classList.toggle("open");
-    }
-
-    function fecharMenuOpcoes(e) {
-      if (!e.target.closest("#btn-more-options") && !e.target.closest("#more-menu")) {
-        document.getElementById("more-menu").classList.remove("open");
-      }
-    }
-
-    function adicionarMaisNoAlbumAtual() {
-      if (!albumAtual) return;
-      const alb = albumAtual;
-      fecharTudo();
-      document.getElementById("upload-title").textContent = `Mais fotos em ${alb.titulo}`;
-      document.getElementById("tituloInput").value = alb.titulo;
-      definirLocal(alb.lat, alb.lng, `Adicionando em "${alb.titulo}".`);
-
-      if (alb.periodo) {
-        const partes = alb.periodo.split(" de ");
-        if (partes.length === 2) {
-          document.getElementById("mesInput").value = partes[0];
-          document.getElementById("anoInput").value = partes[1];
-        } else if (/^\d{4}$/.test(alb.periodo)) {
-          document.getElementById("anoInput").value = alb.periodo;
-        } else {
-          document.getElementById("mesInput").value = alb.periodo;
-        }
-      }
-      document.getElementById("upload-sheet").classList.add("open");
-    }
-
-    // Lightbox + Arrastar para o lado (Swipe) + Alta resolução sob demanda
-    const lbSwipeArea = document.getElementById("lb-swipe-area");
+    // Lightbox adaptativo + Swipe
     const lbImg = document.getElementById("lightbox-img");
-    let touchStartX = 0;
-    let touchCurrentX = 0;
-    let isSwiping = false;
+    const lbSwipeArea = document.getElementById("lb-swipe-area");
+    let touchStartX = 0, touchCurrentX = 0, isSwiping = false;
 
     lbSwipeArea.addEventListener("touchstart", (e) => {
       if (!albumAtual || albumAtual.fotos.length <= 1) return;
@@ -1079,42 +836,26 @@
     lbSwipeArea.addEventListener("touchmove", (e) => {
       if (!isSwiping) return;
       touchCurrentX = e.touches[0].clientX;
-      const deltaX = touchCurrentX - touchStartX;
-      lbImg.style.transform = `translateX(${deltaX}px)`;
-      lbImg.style.opacity = `${Math.max(0.45, 1 - Math.abs(deltaX) / 420)}`;
+      const dx = touchCurrentX - touchStartX;
+      lbImg.style.transform = `translateX(${dx}px)`;
+      lbImg.style.opacity = `${Math.max(0.45, 1 - Math.abs(dx) / 420)}`;
     }, { passive: true });
 
     lbSwipeArea.addEventListener("touchend", () => {
       if (!isSwiping) return;
       isSwiping = false;
-      const deltaX = touchCurrentX - touchStartX;
-      lbImg.style.transition = "transform 0.22s ease, opacity 0.22s ease";
-
-      if (Math.abs(deltaX) > 55) {
-        const dir = deltaX < 0 ? 1 : -1;
-        lbImg.style.transform = `translateX(${dir < 0 ? 120 : -120}px)`;
-        lbImg.style.opacity = "0";
-        setTimeout(() => {
-          navegarLightbox(dir);
-          lbImg.style.transition = "none";
-          lbImg.style.transform = `translateX(${dir < 0 ? -90 : 90}px)`;
-          requestAnimationFrame(() => {
-            lbImg.style.transition = "transform 0.22s ease, opacity 0.22s ease";
-            lbImg.style.transform = "translateX(0)";
-            lbImg.style.opacity = "1";
-          });
-        }, 120);
-      } else {
-        lbImg.style.transform = "translateX(0)";
-        lbImg.style.opacity = "1";
-      }
+      const dx = touchCurrentX - touchStartX;
+      lbImg.style.transition = "transform 0.2s ease, opacity 0.2s ease";
+      if (Math.abs(dx) > 55) navegarLightbox(dx < 0 ? 1 : -1);
+      lbImg.style.transform = "translateX(0)";
+      lbImg.style.opacity = "1";
     });
 
     document.addEventListener("keydown", (e) => {
       if (!document.getElementById("lightbox").classList.contains("open")) return;
       if (e.key === "ArrowRight") navegarLightbox(1);
       if (e.key === "ArrowLeft") navegarLightbox(-1);
-      if (e.key === "Escape") fecharTelaCheia();
+      if (e.key === "Escape") fecharLightbox();
     });
 
     function abrirLightbox(index) {
@@ -1122,37 +863,68 @@
       lbIndex = index;
       lbImg.style.transform = "translateX(0)";
       lbImg.style.opacity = "1";
-      atualizarLightbox();
       document.getElementById("lightbox").classList.add("open");
+      atualizarLightbox();
     }
 
-    async function atualizarLightbox() {
+    function atualizarLightbox() {
       const f = albumAtual.fotos[lbIndex];
       const total = albumAtual.fotos.length;
+      const perfil = obterPerfilRede();
 
       document.getElementById("lb-counter").textContent = `${lbIndex + 1} / ${total}`;
-      document.getElementById("lightbox-caption").textContent = f.periodo ? `${f.titulo} • ${f.periodo}` : f.titulo;
+      document.getElementById("lb-caption").textContent = f.periodo ? `${f.titulo} • ${f.periodo}` : f.titulo;
       document.getElementById("lb-prev").style.display = total > 1 ? "flex" : "none";
       document.getElementById("lb-next").style.display = total > 1 ? "flex" : "none";
-      document.getElementById("lb-swipe-hint").style.display = total > 1 ? "block" : "none";
 
-      // Mostra a miniatura na hora enquanto baixa a foto original em alta qualidade
-      lbImg.src = f.fullUrl || f.imgUrl;
-
-      if (!f.fullUrl && !String(f.id).startsWith("temp_")) {
-        try {
-          const imgRes = await fetch(`https://www.googleapis.com/drive/v3/files/${f.id}?alt=media`, {
-            headers: { Authorization: `Bearer ${accessToken}` }
-          });
-          if (imgRes.ok) {
-            const blob = await imgRes.blob();
-            f.fullUrl = URL.createObjectURL(blob);
-            if (albumAtual && albumAtual.fotos[lbIndex]?.id === f.id) {
-              lbImg.src = f.fullUrl;
-            }
-          }
-        } catch {}
+      if (f.fullUrl) {
+        lbImg.src = f.fullUrl;
+        document.getElementById("lb-quality").textContent = "HD";
+        document.getElementById("btn-hd").style.display = "none";
+      } else {
+        lbImg.src = f.localUrl || ajustarTamanhoThumb(f.baseThumb, perfil.previewSize);
+        document.getElementById("lb-quality").textContent = perfil.label;
+        document.getElementById("btn-hd").style.display = "inline-flex";
+        if (perfil.autoHD && accessToken && !String(f.id).startsWith("temp_")) {
+          baixarFotoOriginal(f);
+        }
       }
+
+      if (total > 1) {
+        const prox = albumAtual.fotos[(lbIndex + 1) % total];
+        if (prox && prox.baseThumb) {
+          const pre = new Image();
+          pre.src = ajustarTamanhoThumb(prox.baseThumb, perfil.previewSize);
+        }
+      }
+    }
+
+    function forcarAltaQualidade() {
+      if (!albumAtual) return;
+      const f = albumAtual.fotos[lbIndex];
+      if (!f || f.fullUrl || String(f.id).startsWith("temp_")) return;
+      if (!tokenValido()) {
+        fazerLogin(false);
+        return;
+      }
+      document.getElementById("lb-quality").textContent = "Carregando HD...";
+      baixarFotoOriginal(f);
+    }
+
+    async function baixarFotoOriginal(foto) {
+      try {
+        const res = await fetch(`https://www.googleapis.com/drive/v3/files/${foto.id}?alt=media`, {
+          headers: { Authorization: `Bearer ${accessToken}` }
+        });
+        if (!res.ok) return;
+        const blob = await res.blob();
+        foto.fullUrl = URL.createObjectURL(blob);
+        if (albumAtual && albumAtual.fotos[lbIndex]?.id === foto.id) {
+          lbImg.src = foto.fullUrl;
+          document.getElementById("lb-quality").textContent = "HD";
+          document.getElementById("btn-hd").style.display = "none";
+        }
+      } catch {}
     }
 
     function navegarLightbox(dir) {
@@ -1162,24 +934,23 @@
       atualizarLightbox();
     }
 
-    function fecharTelaCheia() {
+    function fecharLightbox() {
       document.getElementById("lightbox").classList.remove("open");
     }
 
-    async function excluirFotoAtualLightbox() {
+    function excluirFotoAtual() {
       if (!albumAtual) return;
+      if (!tokenValido()) {
+        fazerLogin(false);
+        return;
+      }
       const f = albumAtual.fotos[lbIndex];
-      if (!confirm("Remover esta foto do mapa e enviar para a lixeira do Drive?")) return;
+      if (!confirm("Remover esta foto e enviar para a lixeira do Drive?")) return;
 
-      const chaveAnterior = albumAtual.key;
       fotosCarregadas = fotosCarregadas.filter(item => item.id !== f.id);
-      salvarCacheLeve();
-      fecharTelaCheia();
-      atualizarMapaELista();
-
-      const atualizado = albuns.find(a => a.key === chaveAnterior);
-      if (atualizado) abrirAlbum(atualizado);
-      else fecharAlbum();
+      salvarCache();
+      fecharLightbox();
+      atualizarDados();
 
       if (!String(f.id).startsWith("temp_")) {
         fetch(`https://www.googleapis.com/drive/v3/files/${f.id}`, {
@@ -1188,77 +959,6 @@
           body: JSON.stringify({ trashed: true })
         }).catch(() => {});
       }
-    }
-
-    function ajustarZoomTotal() {
-      if (albuns.length === 0) return;
-      if (albuns.length === 1) {
-        map.flyTo({ center: [albuns[0].lng, albuns[0].lat], zoom: 13 });
-        return;
-      }
-      const bounds = new maplibregl.LngLatBounds();
-      albuns.forEach(a => bounds.extend([a.lng, a.lat]));
-      map.fitBounds(bounds, { padding: 70, maxZoom: 14 });
-    }
-
-    function abrirUpload() {
-      fecharTudo();
-      document.getElementById("upload-title").textContent = "Adicionar Fotos";
-      document.getElementById("upload-sheet").classList.add("open");
-    }
-
-    function abrirLista() {
-      fecharTudo();
-      renderizarLista();
-      document.getElementById("list-sheet").classList.add("open");
-      document.getElementById("nav-mapa").classList.remove("active");
-      document.getElementById("nav-lugares").classList.add("active");
-    }
-
-    function fecharTudo() {
-      document.querySelectorAll(".sheet-backdrop").forEach(el => el.classList.remove("open"));
-      fecharAlbum();
-      document.getElementById("nav-lugares").classList.remove("active");
-      document.getElementById("nav-mapa").classList.add("active");
-    }
-
-    function ativarEscolhaNoMapa() {
-      fecharTudo();
-      escolhendoLocal = true;
-      document.getElementById("pick-banner").style.display = "flex";
-    }
-
-    function cancelarEscolhaLocal() {
-      escolhendoLocal = false;
-      document.getElementById("pick-banner").style.display = "none";
-    }
-
-    function renderizarLista() {
-      const container = document.getElementById("places-list");
-      if (albuns.length === 0) {
-        container.innerHTML = `<p class="hint" style="text-align:center; padding:24px;">Nenhuma foto adicionada ainda.</p>`;
-        return;
-      }
-      container.innerHTML = albuns.map((alb, i) => `
-        <div class="place-item" onclick="irParaAlbum(${i})">
-          <div class="place-thumb-wrap">
-            <img src="${alb.fotos[0].imgUrl}" loading="lazy" />
-            ${alb.fotos.length > 1 ? `<span class="place-count-badge">${alb.fotos.length}</span>` : ""}
-          </div>
-          <div class="place-info">
-            <strong>${alb.titulo}</strong>
-            <small>${alb.fotos.length} ${alb.fotos.length === 1 ? "foto" : "fotos"}${alb.periodo ? " • " + alb.periodo : ""}</small>
-          </div>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
-        </div>
-      `).join("");
-    }
-
-    function irParaAlbum(idx) {
-      const alb = albuns[idx];
-      if (!alb) return;
-      map.flyTo({ center: [alb.lng, alb.lat], zoom: 14, duration: 800 });
-      abrirAlbum(alb);
     }
   </script>
 </body>
