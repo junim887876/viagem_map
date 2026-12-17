@@ -149,11 +149,15 @@
       position: fixed;
       top: calc(10px + var(--safe-top));
       left: 12px; right: 12px;
-      max-width: 480px; margin: 0 auto;
+      max-width: 500px; margin: 0 auto;
       z-index: 1200;
       display: none; flex-direction: column; gap: 8px;
     }
+    .search-row {
+      display: flex; align-items: center; gap: 6px; position: relative;
+    }
     .search-bar {
+      flex: 1; min-width: 0;
       display: flex; align-items: center; gap: 8px;
       background: var(--glass);
       backdrop-filter: var(--blur);
@@ -173,6 +177,36 @@
       border: 1px solid rgba(10, 132, 255, 0.45);
       padding: 4px 9px; border-radius: 999px; white-space: nowrap;
     }
+    .gear-btn {
+      width: 42px; height: 42px; flex-shrink: 0;
+      border-radius: 16px;
+      background: var(--glass);
+      backdrop-filter: var(--blur);
+      -webkit-backdrop-filter: var(--blur);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow);
+      color: #fff; font-size: 18px;
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer;
+    }
+    .gear-menu {
+      position: absolute; top: 50px; right: 0; z-index: 25;
+      min-width: 245px;
+      background: rgba(15, 23, 42, 0.98);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 18px; padding: 8px;
+      box-shadow: 0 20px 44px rgba(0, 0, 0, 0.65);
+      display: none; flex-direction: column; gap: 4px;
+    }
+    .gear-menu.open { display: flex; }
+    .gear-folder-info {
+      padding: 6px 10px;
+      font-size: 11px; color: var(--muted);
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+      margin-bottom: 2px;
+    }
+    .gear-folder-info strong { color: #e2e8f0; display: block; font-size: 12px; margin-top: 2px; }
+
     .quick-bar {
       display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 1px 0;
     }
@@ -297,6 +331,7 @@
       display: flex; align-items: center; gap: 10px;
       cursor: pointer; text-decoration: none; text-align: left;
     }
+    .menu-item:hover { background: rgba(255,255,255,0.08); }
 
     .album-grid {
       display: grid;
@@ -417,7 +452,6 @@
     .place-info strong { font-size: 15px; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #fff; }
     .place-info small { font-size: 12px; color: var(--muted); }
 
-    /* CORRIGIDO: mantém position: absolute para o MapLibre posicionar cada pino corretamente */
     .pin-wrap {
       position: absolute;
       width: 48px;
@@ -539,7 +573,7 @@
     .retro-controls { display: flex; justify-content: center; gap: 10px; align-items: center; }
   </style>
 </head>
-<body>
+<body onclick="fecharMenuEngrenagem(event)">
 
   <div id="login-screen">
     <div class="login-card">
@@ -554,14 +588,29 @@
   <div id="sync-toast"><span id="sync-text">Sincronizando...</span></div>
 
   <div id="search-wrap">
-    <div class="search-bar">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-        <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
-      </svg>
-      <input type="text" id="citySearch" placeholder="Buscar cidade ou lugar..." autocomplete="off" oninput="aoDigitarCidade(this.value)" />
-      <button class="btn-warn" id="btn-reconnect" style="display:none;" onclick="fazerLogin(false)">Reconectar</button>
-      <span class="search-badge" id="stats-badge">0</span>
+    <div class="search-row">
+      <div class="search-bar">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+        </svg>
+        <input type="text" id="citySearch" placeholder="Buscar cidade ou lugar..." autocomplete="off" oninput="aoDigitarCidade(this.value)" />
+        <button class="btn-warn" id="btn-reconnect" style="display:none;" onclick="fazerLogin(false)">Reconectar</button>
+        <span class="search-badge" id="stats-badge">0</span>
+      </div>
+
+      <button type="button" class="gear-btn" id="btn-gear" title="Configurações e Drive" onclick="toggleMenuEngrenagem(event)">⚙️</button>
+
+      <div class="gear-menu" id="gear-menu" onclick="event.stopPropagation()">
+        <div class="gear-folder-info">
+          Pasta ativa no Drive:
+          <strong id="active-folder-label">MapaFotosPrivado</strong>
+        </div>
+        <button type="button" class="menu-item" onclick="atualizarDiretoDoDrive()">🔄 Atualizar só do Drive</button>
+        <button type="button" class="menu-item" onclick="criarNovaPastaDrive()">📁 Criar pasta nova no Drive</button>
+        <button type="button" class="menu-item" onclick="trocarNomePastaDrive()">📂 Usar outra pasta</button>
+      </div>
     </div>
+
     <div class="quick-bar">
       <button class="chip mem-chip" onclick="relembrarFoto()">✨ Relembrar</button>
       <button class="chip fav-chip" onclick="abrirFavoritas()">❤️ Favoritas</button>
@@ -672,7 +721,7 @@
         <h2>Itens do Drive sem local</h2>
         <button class="icon-circle-btn" onclick="fecharTudo()">×</button>
       </div>
-      <p class="hint">Esses arquivos estão na pasta <strong>MapaFotosPrivado</strong> no Google Drive mas ainda não têm local no mapa. Defina o local abaixo para fixá-los:</p>
+      <p class="hint">Esses arquivos estão na pasta ativa do Google Drive mas ainda não têm local no mapa. Defina o local abaixo para fixá-los:</p>
       <div id="unplaced-preview" class="album-grid" style="max-height:170px;"></div>
       <div class="ios-group">
         <input type="text" class="ios-input" id="unplacedTitulo" placeholder="Nome da viagem ou lugar (ex: Caldas Novas)" />
@@ -813,16 +862,18 @@
   <script>
     const CLIENT_ID = "1006156079127-u6h5038bpijgudcelhi709rr81hqmqoi.apps.googleusercontent.com";
     const SCOPES = "https://www.googleapis.com/auth/drive";
-    const FOLDER_NAME = "MapaFotosPrivado";
+    const DEFAULT_FOLDER_NAME = "MapaFotosPrivado";
 
-    const CACHE_KEY = "viagem_map_cache_v6";
+    const CACHE_KEY = "viagem_map_cache_v7";
     const COVERS_KEY = "viagem_album_covers_v1";
     const TOKEN_KEY = "viagem_google_token";
     const TOKEN_EXP_KEY = "viagem_google_token_exp";
-    const FOLDER_KEY = "viagem_google_folder_id";
+    const FOLDER_ID_KEY = "viagem_google_folder_id";
+    const FOLDER_NAME_KEY = "viagem_google_folder_name";
 
     let accessToken = null;
-    let folderId = localStorage.getItem(FOLDER_KEY) || null;
+    let folderName = localStorage.getItem(FOLDER_NAME_KEY) || DEFAULT_FOLDER_NAME;
+    let folderId = localStorage.getItem(FOLDER_ID_KEY) || null;
     let tokenClient = null;
 
     let fotosCarregadas = [];
@@ -836,7 +887,7 @@
 
     let mapMarkers = [];
     let selectedLatLng = null;
-    let modoEscolhaMapa = null; // "upload" | "unplaced" | "moveAlbum"
+    let modoEscolhaMapa = null;
     let tempMarker = null;
     let searchTimer = null;
     let arquivosSelecionados = [];
@@ -847,6 +898,12 @@
 
     document.addEventListener("gesturestart", (e) => e.preventDefault(), { passive: false });
     document.addEventListener("gesturechange", (e) => e.preventDefault(), { passive: false });
+
+    function atualizarLabelPasta() {
+      const el = document.getElementById("active-folder-label");
+      if (el) el.textContent = folderName;
+    }
+    atualizarLabelPasta();
 
     (function preencherAnos() {
       const sels = [document.getElementById("anoInput"), document.getElementById("unplacedAno")];
@@ -904,6 +961,98 @@
         document.getElementById("unplaced-sheet").classList.add("open");
       }
     });
+
+    function toggleMenuEngrenagem(e) {
+      e.stopPropagation();
+      document.getElementById("gear-menu").classList.toggle("open");
+    }
+    function fecharMenuEngrenagem(e) {
+      if (!e.target.closest("#btn-gear") && !e.target.closest("#gear-menu")) {
+        document.getElementById("gear-menu").classList.remove("open");
+      }
+    }
+
+    async function atualizarDiretoDoDrive() {
+      document.getElementById("gear-menu").classList.remove("open");
+      localStorage.removeItem(CACHE_KEY);
+      fotosCarregadas = [];
+      itensSemLocal = [];
+      atualizarMapaELista();
+      atualizarBotaoSemLocal();
+
+      if (!tokenValido()) {
+        mostrarToast("Reconectando ao Google Drive...", 2000);
+        fazerLogin(false);
+        return;
+      }
+
+      mostrarToast(`Atualizando direto de "${folderName}"...`);
+      await prepararPasta(false);
+      await carregarFotos();
+      mostrarToast(`Atualizado do Drive (${folderName}) ✓`, 2200);
+    }
+
+    async function criarNovaPastaDrive() {
+      document.getElementById("gear-menu").classList.remove("open");
+      const nomeDigitado = prompt("Nome da nova pasta no Google Drive:", "MapaFotosNovo");
+      if (!nomeDigitado) return;
+      const limpo = nomeDigitado.trim().replace(/[\\/'"]/g, "");
+      if (!limpo) return;
+
+      if (!tokenValido()) {
+        fazerLogin(false);
+        return;
+      }
+
+      mostrarToast(`Criando pasta "${limpo}"...`);
+      const createRes = await fetch("https://www.googleapis.com/drive/v3/files", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ name: limpo, mimeType: "application/vnd.google-apps.folder" })
+      });
+      if (!createRes.ok) {
+        mostrarToast("Erro ao criar pasta no Drive", 2400);
+        return;
+      }
+      const created = await createRes.json();
+      folderName = limpo;
+      folderId = created.id;
+      localStorage.setItem(FOLDER_NAME_KEY, folderName);
+      localStorage.setItem(FOLDER_ID_KEY, folderId);
+      localStorage.removeItem(CACHE_KEY);
+      atualizarLabelPasta();
+
+      fotosCarregadas = [];
+      itensSemLocal = [];
+      atualizarMapaELista();
+      atualizarBotaoSemLocal();
+      mostrarToast(`Pasta "${folderName}" criada e ativa ✓`, 2500);
+    }
+
+    async function trocarNomePastaDrive() {
+      document.getElementById("gear-menu").classList.remove("open");
+      const nomeDigitado = prompt("Qual o nome exato da pasta no Google Drive?", folderName);
+      if (!nomeDigitado) return;
+      const limpo = nomeDigitado.trim().replace(/[\\/'"]/g, "");
+      if (!limpo) return;
+
+      folderName = limpo;
+      folderId = null;
+      localStorage.setItem(FOLDER_NAME_KEY, folderName);
+      localStorage.removeItem(FOLDER_ID_KEY);
+      localStorage.removeItem(CACHE_KEY);
+      atualizarLabelPasta();
+
+      if (!tokenValido()) {
+        fazerLogin(false);
+        return;
+      }
+
+      mostrarToast(`Buscando pasta "${folderName}"...`);
+      await prepararPasta(false);
+      await carregarFotos();
+      mostrarToast(`Pasta "${folderName}" carregada ✓`, 2400);
+    }
 
     function ehVideo(item) {
       if (!item) return false;
@@ -1019,7 +1168,7 @@
             }
             salvarToken(res.access_token, res.expires_in);
             mostrarAppPrincipal();
-            if (!folderId) await prepararPasta();
+            if (!folderId) await prepararPasta(true);
             await carregarFotos();
           }
         });
@@ -1055,7 +1204,7 @@
       if (valido) {
         accessToken = valido;
         mostrarAppPrincipal();
-        if (!folderId) await prepararPasta();
+        if (!folderId) await prepararPasta(true);
         await carregarFotos();
       } else if (temCache) {
         document.getElementById("btn-reconnect").style.display = "inline-flex";
@@ -1069,9 +1218,9 @@
       }
     });
 
-    async function prepararPasta() {
+    async function prepararPasta(criarSeNaoExistir = true) {
       if (!accessToken) return;
-      const q = `name='${FOLDER_NAME}' and mimeType='application/vnd.google-apps.folder' and trashed=false`;
+      const q = `name='${folderName}' and mimeType='application/vnd.google-apps.folder' and trashed=false`;
       const res = await fetch(`https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(q)}&fields=files(id,sharedWithMeTime)`, {
         headers: { Authorization: `Bearer ${accessToken}` }
       });
@@ -1083,16 +1232,18 @@
       if (data.files && data.files.length > 0) {
         const compartilhada = data.files.find(f => f.sharedWithMeTime);
         folderId = (compartilhada || data.files[0]).id;
-      } else {
+      } else if (criarSeNaoExistir) {
         const createRes = await fetch("https://www.googleapis.com/drive/v3/files", {
           method: "POST",
           headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
-          body: JSON.stringify({ name: FOLDER_NAME, mimeType: "application/vnd.google-apps.folder" })
+          body: JSON.stringify({ name: folderName, mimeType: "application/vnd.google-apps.folder" })
         });
         const newFolder = await createRes.json();
         folderId = newFolder.id;
+      } else {
+        folderId = null;
       }
-      if (folderId) localStorage.setItem(FOLDER_KEY, folderId);
+      if (folderId) localStorage.setItem(FOLDER_ID_KEY, folderId);
     }
 
     async function carregarFotos() {
@@ -1526,11 +1677,11 @@
       const btnSave = document.getElementById("btn-save-upload");
       if (btnSave) btnSave.disabled = true;
 
-      if (!folderId && accessToken) await prepararPasta();
+      if (!folderId && accessToken) await prepararPasta(true);
 
       const total = lote.length;
       let enviadas = 0;
-      mostrarToast(`Enviando 0/${total}...`);
+      mostrarToast(`Enviando 0/${total} para "${folderName}"...`);
 
       for (const item of lote) {
         const metadata = {
@@ -1570,7 +1721,7 @@
       if (btnSave) btnSave.disabled = false;
       salvarCacheLeve();
       atualizarMapaELista();
-      mostrarToast(`${enviadas}/${total} salvos no Drive ✓`, 2500);
+      mostrarToast(`${enviadas}/${total} salvos em "${folderName}" ✓`, 2500);
     }
 
     function abrirAlbum(alb) {
