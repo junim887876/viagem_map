@@ -36,7 +36,7 @@
       margin: 0;
       padding: 0;
       -webkit-tap-highlight-color: transparent;
-      touch-action: manipulation; /* Bloqueia zoom de toque duplo no iPhone */
+      touch-action: manipulation;
     }
 
     body, html {
@@ -73,7 +73,6 @@
     }
     .maplibregl-ctrl-icon { filter: invert(1); }
 
-    /* Tela de Login */
     #login-screen {
       position: fixed; inset: 0; z-index: 5000;
       background:
@@ -126,7 +125,6 @@
       font-size: 13px; font-weight: 600; cursor: pointer;
     }
 
-    /* Toast discreto */
     #sync-toast {
       position: fixed;
       top: calc(122px + var(--safe-top));
@@ -141,7 +139,6 @@
     }
     #sync-toast.show { display: flex; }
 
-    /* Topo flutuante: Busca + Chips (Relembrar, Favoritas, Retrospectiva) */
     #search-wrap {
       position: fixed;
       top: calc(10px + var(--safe-top));
@@ -205,7 +202,6 @@
     .search-item strong { font-size: 14px; display: block; color: #fff; }
     .search-item small { font-size: 12px; color: var(--muted); display: block; }
 
-    /* Barra inferior com Mapa / + Fotos / Lugares */
     #bottom-nav {
       position: fixed;
       bottom: calc(18px + var(--safe-bottom));
@@ -243,7 +239,6 @@
       box-shadow: 0 10px 26px rgba(10, 132, 255, 0.4);
     }
 
-    /* Pop-up do Álbum (grade estilo nativo do iPhone - padding-bottom 100%) */
     #album-backdrop {
       position: fixed; inset: 0; z-index: 2200;
       background: rgba(2, 6, 23, 0.58);
@@ -296,7 +291,6 @@
       cursor: pointer; text-decoration: none; text-align: left;
     }
 
-    /* Grade que NUNCA esmaga fotos no Safari do iPhone */
     .album-grid {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -332,8 +326,13 @@
       background: rgba(10, 132, 255, 0.92); color: #fff;
       font-size: 9px; font-weight: 700; padding: 2px 5px; border-radius: 4px;
     }
+    .tile-vid {
+      position: absolute; bottom: 4px; right: 4px; z-index: 2;
+      background: rgba(2, 6, 23, 0.78); color: #fff;
+      font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 999px;
+      border: 1px solid rgba(255,255,255,0.2);
+    }
 
-    /* Gavetas (Upload, Lugares, Favoritas) */
     .sheet-backdrop {
       position: fixed; inset: 0; z-index: 2000;
       background: rgba(2, 6, 23, 0.58);
@@ -380,8 +379,12 @@
     #preview-grid .pv-tile {
       position: relative; width: 100%; padding-bottom: 100%; border-radius: 6px; overflow: hidden; background: #1e293b;
     }
-    #preview-grid img {
+    #preview-grid img, #preview-grid video {
       position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block;
+    }
+    .pv-vid-tag {
+      position: absolute; bottom: 3px; right: 3px; background: rgba(0,0,0,0.75);
+      color: #fff; font-size: 9px; font-weight: 700; padding: 1px 4px; border-radius: 4px;
     }
 
     .hint { font-size: 12px; color: var(--muted); line-height: 1.4; }
@@ -407,7 +410,6 @@
     .place-info strong { font-size: 15px; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #fff; }
     .place-info small { font-size: 12px; color: var(--muted); }
 
-    /* Pinos do Mapa */
     .pin-wrap { position: relative; width: 48px; height: 48px; cursor: pointer; }
     .photo-pin {
       width: 48px; height: 48px; border-radius: 50%;
@@ -424,7 +426,6 @@
       display: flex; align-items: center; justify-content: center;
     }
 
-    /* Tela Cheia (Swipe + Favoritos + Capa + Compartilhar + HD) */
     #lightbox {
       position: fixed; inset: 0; z-index: 5500;
       background: #000;
@@ -446,6 +447,11 @@
     #lightbox-img {
       max-width: 100%; max-height: 100%; object-fit: contain;
       will-change: transform, opacity; transition: transform 0.2s ease, opacity 0.2s ease;
+    }
+    #lightbox-video {
+      display: none;
+      max-width: 100%; max-height: 100%; width: 100%; border-radius: 12px;
+      background: #000;
     }
     .lb-nav {
       position: absolute; top: 50%; transform: translateY(-50%);
@@ -469,7 +475,6 @@
       background: rgba(255, 55, 95, 0.22); border-color: var(--pink); color: #ff6b81;
     }
 
-    /* Retrospectiva com Carro Viajando */
     #retro-modal {
       position: fixed; inset: 0; z-index: 5600;
       background: linear-gradient(180deg, #070d1f 0%, #0b1630 50%, #020617 100%);
@@ -519,7 +524,6 @@
 </head>
 <body>
 
-  <!-- Login -->
   <div id="login-screen">
     <div class="login-card">
       <div class="app-icon">
@@ -528,7 +532,7 @@
         </svg>
       </div>
       <h1>Nossas Viagens</h1>
-      <p>Nosso mapa privado de fotos conectado ao Google Drive. Tudo na nuvem, sem pesar seu celular.</p>
+      <p>Nosso mapa privado de fotos e vídeos conectado ao Google Drive. Tudo na nuvem, sem pesar seu celular.</p>
       <button class="btn-primary" onclick="fazerLogin(false)">Entrar com Google</button>
       <p id="login-status" style="font-size:12px; opacity:0.85;"></p>
     </div>
@@ -536,7 +540,6 @@
 
   <div id="sync-toast"><span id="sync-text">Sincronizando...</span></div>
 
-  <!-- Busca + Chips -->
   <div id="search-wrap">
     <div class="search-bar">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
@@ -561,7 +564,6 @@
 
   <div id="map"></div>
 
-  <!-- Barra Inferior (Mapa / + Fotos / Lugares) -->
   <div id="bottom-nav">
     <button class="nav-btn active" id="nav-mapa" onclick="fecharTudo()">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -573,7 +575,7 @@
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
         <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
       </svg>
-      Fotos
+      Mídia
     </button>
     <button class="nav-btn" id="nav-lugares" onclick="abrirLista()">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -583,20 +585,19 @@
     </button>
   </div>
 
-  <!-- Pop-up do Álbum (grade estilo iPhone) -->
   <div id="album-backdrop" onclick="if(event.target===this) fecharAlbum()">
     <div class="album-popup" onclick="fecharMenuOpcoes(event)">
       <div class="album-header">
         <div>
           <h2 id="album-title">Lugar</h2>
-          <div class="album-subtitle" id="album-subtitle">0 fotos</div>
+          <div class="album-subtitle" id="album-subtitle">0 itens</div>
         </div>
         <div class="album-actions-top">
           <button class="icon-circle-btn" id="btn-more-options" onclick="toggleMenuOpcoes(event)">•••</button>
           <button class="icon-circle-btn" onclick="fecharAlbum()">×</button>
 
           <div class="more-menu" id="more-menu">
-            <button class="menu-item" onclick="adicionarMaisNoAlbumAtual()">+ Adicionar mais fotos</button>
+            <button class="menu-item" onclick="adicionarMaisNoAlbumAtual()">+ Adicionar fotos ou vídeos</button>
             <a class="menu-item" id="album-gmaps" href="#" target="_blank">Abrir no Google Maps</a>
           </div>
         </div>
@@ -605,24 +606,23 @@
     </div>
   </div>
 
-  <!-- Gaveta de Upload -->
   <div class="sheet-backdrop" id="upload-sheet" onclick="if(event.target===this) fecharTudo()">
     <div class="sheet">
       <div class="handle"></div>
       <div class="sheet-header">
-        <h2 id="upload-title">Adicionar Fotos</h2>
+        <h2 id="upload-title">Adicionar Fotos e Vídeos</h2>
         <button class="icon-circle-btn" onclick="fecharTudo()">×</button>
       </div>
 
       <label class="file-drop" for="fileInput">
-        <span id="file-label">Toque aqui para escolher uma ou várias fotos</span>
+        <span id="file-label">Toque aqui para escolher fotos ou vídeos</span>
       </label>
-      <input type="file" id="fileInput" accept="image/*" multiple style="display:none;" onchange="aoSelecionarFotos(event)" />
+      <input type="file" id="fileInput" accept="image/*,video/*" multiple style="display:none;" onchange="aoSelecionarFotos(event)" />
       <div id="preview-grid"></div>
       <div id="gps-status" class="hint">Pesquise uma cidade no topo ou toque em "Marcar".</div>
 
       <div class="ios-group">
-        <div class="ios-label">Detalhes (aplicado às fotos)</div>
+        <div class="ios-label">Detalhes (aplicado aos itens)</div>
         <input type="text" class="ios-input" id="tituloInput" placeholder="Título ou cidade (ex: Gramado)" />
         <div class="row-2">
           <select class="ios-select" id="mesInput">
@@ -652,7 +652,6 @@
     </div>
   </div>
 
-  <!-- Gaveta de Lugares -->
   <div class="sheet-backdrop" id="list-sheet" onclick="if(event.target===this) fecharTudo()">
     <div class="sheet">
       <div class="handle"></div>
@@ -661,14 +660,13 @@
         <button class="icon-circle-btn" onclick="fecharTudo()">×</button>
       </div>
       <div style="display:flex; justify-content:space-between; align-items:center;">
-        <span class="hint" id="list-count">0 lugares • 0 fotos</span>
+        <span class="hint" id="list-count">0 lugares • 0 itens</span>
         <button class="btn-soft" style="padding:6px 12px; font-size:12px;" onclick="fecharTudo(); ajustarZoomTotal();">Ver todos</button>
       </div>
       <div id="places-list" style="display:flex; flex-direction:column; gap:10px;"></div>
     </div>
   </div>
 
-  <!-- Gaveta de Favoritas -->
   <div class="sheet-backdrop" id="favs-sheet" onclick="if(event.target===this) fecharTudo()">
     <div class="sheet">
       <div class="handle"></div>
@@ -678,12 +676,11 @@
       </div>
       <div class="album-grid" id="favs-grid"></div>
       <p class="hint" id="favs-empty" style="display:none; text-align:center; padding:24px;">
-        Nenhuma foto favoritada ainda. Abra qualquer foto e toque no coração ❤️
+        Nenhuma mídia favoritada ainda. Abra uma foto ou vídeo e toque no coração ❤️
       </p>
     </div>
   </div>
 
-  <!-- Tela Cheia (Swipe + Setas + Favoritar + Capa + Compartilhar + HD) -->
   <div id="lightbox">
     <div class="lb-top">
       <span id="lb-counter" style="font-size:14px; font-weight:600;">1 / 1</span>
@@ -693,6 +690,7 @@
     <div class="lb-img-wrap" id="lb-swipe-area">
       <button class="lb-nav lb-prev" id="lb-prev" onclick="navegarLightbox(-1)">‹</button>
       <img id="lightbox-img" src="" alt="" draggable="false" />
+      <video id="lightbox-video" controls playsinline preload="metadata"></video>
       <button class="lb-nav lb-next" id="lb-next" onclick="navegarLightbox(1)">›</button>
     </div>
     <div class="lb-bottom">
@@ -700,14 +698,13 @@
       <div class="lb-toolbar">
         <button class="lb-action-btn" id="btn-lb-fav" onclick="alternarFavoritoAtual()">🤍 Favoritar</button>
         <button class="lb-action-btn" id="btn-lb-cover" onclick="definirComoCapa()">🖼️ Capa</button>
-        <button class="lb-action-btn" onclick="compartilharFotoAtual()">📤 Enviar</button>
+        <button class="lb-action-btn" id="btn-share" onclick="compartilharFotoAtual()">📤 Enviar</button>
         <button class="lb-action-btn" id="btn-hd" onclick="forcarAltaQualidade()">✨ HD</button>
         <button class="btn-danger" onclick="excluirFotoAtualLightbox()">Excluir</button>
       </div>
     </div>
   </div>
 
-  <!-- Retrospectiva com Carro Viajando -->
   <div id="retro-modal">
     <div>
       <div class="retro-top">
@@ -730,7 +727,7 @@
         <img id="retro-img" src="" alt="" />
         <div class="retro-photo-overlay">
           <h3 id="retro-place">Lugar</h3>
-          <p id="retro-date">Data • 0 fotos</p>
+          <p id="retro-date">Data • 0 itens</p>
         </div>
       </div>
 
@@ -769,7 +766,7 @@
     const SCOPES = "https://www.googleapis.com/auth/drive";
     const FOLDER_NAME = "MapaFotosPrivado";
 
-    const CACHE_KEY = "viagem_map_cache_v3";
+    const CACHE_KEY = "viagem_map_cache_v4";
     const COVERS_KEY = "viagem_album_covers_v1";
     const TOKEN_KEY = "viagem_google_token";
     const TOKEN_EXP_KEY = "viagem_google_token_exp";
@@ -784,6 +781,7 @@
     let albumAtual = null;
     let listaLightbox = [];
     let lbIndex = 0;
+    let videoBlobUrlAtual = null;
 
     let mapMarkers = [];
     let selectedLatLng = null;
@@ -795,7 +793,6 @@
 
     try { capasPersonalizadas = JSON.parse(localStorage.getItem(COVERS_KEY) || "{}"); } catch {}
 
-    // Bloqueia gesto de pinça acidental no Safari (iPhone)
     document.addEventListener("gesturestart", (e) => e.preventDefault(), { passive: false });
     document.addEventListener("gesturechange", (e) => e.preventDefault(), { passive: false });
 
@@ -809,7 +806,6 @@
       }
     })();
 
-    // Mapa-múndi satélite
     const cleanSatelliteStyle = {
       version: 8,
       sources: {
@@ -838,7 +834,13 @@
       document.getElementById("upload-sheet").classList.add("open");
     });
 
-    // Qualidade adaptativa estilo YouTube
+    function ehVideo(item) {
+      if (!item) return false;
+      if (item.tipo === "video") return true;
+      if (item.mimeType && item.mimeType.startsWith("video/")) return true;
+      return /\.(mp4|mov|m4v|webm|3gp|avi)$/i.test(item.nome || "");
+    }
+
     function obterPerfilRede() {
       const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
       if (!conn) return { label: "Auto", thumbSize: 320, previewSize: 800, autoHD: false };
@@ -883,6 +885,9 @@
           .filter(f => !String(f.id).startsWith("temp_"))
           .map(f => ({
             id: f.id,
+            nome: f.nome || "",
+            mimeType: f.mimeType || "",
+            tipo: f.tipo || (ehVideo(f) ? "video" : "image"),
             titulo: f.titulo,
             periodo: f.periodo,
             favorito: Boolean(f.favorito),
@@ -953,7 +958,6 @@
       tokenClient.requestAccessToken({ prompt: silencioso ? "none" : "" });
     }
 
-    // Boot automático: nunca desloga se tiver cache ou token válido
     window.addEventListener("load", async () => {
       const rawCache = localStorage.getItem(CACHE_KEY);
       const temCache = Boolean(rawCache && rawCache.length > 4);
@@ -1010,7 +1014,7 @@
       if (!folderId || !accessToken) return;
       const q = `'${folderId}' in parents and trashed=false`;
       const res = await fetch(
-        `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(q)}&fields=files(id,name,description,appProperties,thumbnailLink)&pageSize=200`,
+        `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(q)}&fields=files(id,name,mimeType,description,appProperties,thumbnailLink)&pageSize=200`,
         { headers: { Authorization: `Bearer ${accessToken}` } }
       );
       if (res.status === 401) {
@@ -1020,17 +1024,23 @@
       const data = await res.json();
       const files = (data.files || []).filter(f => f.appProperties?.lat && f.appProperties?.lng);
 
-      fotosCarregadas = files.map(file => ({
-        id: file.id,
-        titulo: file.description || file.name,
-        periodo: file.appProperties.periodo || "",
-        favorito: file.appProperties.favorito === "1",
-        lat: parseFloat(file.appProperties.lat),
-        lng: parseFloat(file.appProperties.lng),
-        baseThumb: file.thumbnailLink || "",
-        localUrl: null,
-        fullUrl: null
-      }));
+      fotosCarregadas = files.map(file => {
+        const isVid = file.appProperties?.tipo === "video" || (file.mimeType || "").startsWith("video/") || /\.(mp4|mov|m4v|webm|3gp|avi)$/i.test(file.name || "");
+        return {
+          id: file.id,
+          nome: file.name || "",
+          mimeType: file.mimeType || "",
+          tipo: isVid ? "video" : "image",
+          titulo: file.description || file.name,
+          periodo: file.appProperties.periodo || "",
+          favorito: file.appProperties.favorito === "1",
+          lat: parseFloat(file.appProperties.lat),
+          lng: parseFloat(file.appProperties.lng),
+          baseThumb: file.thumbnailLink || "",
+          localUrl: null,
+          fullUrl: null
+        };
+      });
 
       salvarCacheLeve();
       atualizarMapaELista();
@@ -1047,7 +1057,7 @@
         const achada = alb.fotos.find(f => f.id === customId);
         if (achada) return achada;
       }
-      return alb.fotos[0];
+      return alb.fotos.find(f => !ehVideo(f)) || alb.fotos[0];
     }
 
     function montarAlbuns(fotos) {
@@ -1065,7 +1075,6 @@
     }
 
     function atualizarMapaELista() {
-      const perfil = obterPerfilRede();
       mapMarkers.forEach(m => m.remove());
       mapMarkers = [];
       albuns = montarAlbuns(fotosCarregadas);
@@ -1092,7 +1101,7 @@
 
       document.getElementById("stats-badge").textContent = fotosCarregadas.length;
       document.getElementById("list-count").textContent =
-        `${albuns.length} ${albuns.length === 1 ? "lugar" : "lugares"} • ${fotosCarregadas.length} ${fotosCarregadas.length === 1 ? "foto" : "fotos"}`;
+        `${albuns.length} ${albuns.length === 1 ? "lugar" : "lugares"} • ${fotosCarregadas.length} ${fotosCarregadas.length === 1 ? "item" : "itens"}`;
       renderizarLista();
 
       if (albumAtual) {
@@ -1134,7 +1143,7 @@
       document.getElementById("search-results").style.display = "none";
       document.getElementById("citySearch").value = nome;
       map.flyTo({ center: [lng, lat], zoom: 13, duration: 800 });
-      document.getElementById("upload-title").textContent = "Adicionar Fotos";
+      document.getElementById("upload-title").textContent = "Adicionar Fotos e Vídeos";
       definirLocal(lat, lng, `Cidade selecionada: ${nome}`);
       document.getElementById("tituloInput").value = nome;
       abrirUpload();
@@ -1143,43 +1152,61 @@
     async function aoSelecionarFotos(event) {
       const files = Array.from(event.target.files || []);
       if (!files.length) return;
-      arquivosSelecionados = files.map(file => ({ file, url: URL.createObjectURL(file), lat: null, lng: null }));
+
+      arquivosSelecionados = files.map(file => {
+        const isVid = file.type.startsWith("video/") || /\.(mp4|mov|m4v|webm|3gp|avi)$/i.test(file.name);
+        return {
+          file,
+          url: URL.createObjectURL(file),
+          isVid,
+          lat: null,
+          lng: null
+        };
+      });
 
       document.getElementById("preview-grid").innerHTML = arquivosSelecionados.slice(0, 8)
-        .map(item => `<div class="pv-tile"><img src="${item.url}" alt="" /></div>`).join("");
+        .map(item => item.isVid
+          ? `<div class="pv-tile"><video src="${item.url}" muted playsinline preload="metadata"></video><span class="pv-vid-tag">▶ VÍDEO</span></div>`
+          : `<div class="pv-tile"><img src="${item.url}" alt="" /></div>`
+        ).join("");
+
       document.getElementById("file-label").textContent =
-        files.length === 1 ? "1 foto pronta (toque para trocar)" : `${files.length} fotos prontas (toque para trocar)`;
+        files.length === 1 ? "1 item pronto (toque para trocar)" : `${files.length} itens prontos (toque para trocar)`;
 
       const gpsStatus = document.getElementById("gps-status");
       if (selectedLatLng) {
-        gpsStatus.textContent = `Pronto! Usando o local escolhido para as ${files.length} fotos.`;
+        gpsStatus.textContent = `Pronto! Usando o local escolhido para os ${files.length} itens.`;
         gpsStatus.className = "hint ok";
         return;
       }
 
-      try {
-        const exif = await Promise.race([
-          exifr.parse(files[0], ["latitude", "longitude"]),
-          new Promise((_, rej) => setTimeout(() => rej("timeout"), 1500))
-        ]);
-        if (exif && exif.latitude && exif.longitude) {
-          arquivosSelecionados.forEach(a => { a.lat = exif.latitude; a.lng = exif.longitude; });
-          gpsStatus.textContent = "GPS detectado automaticamente! Pode salvar.";
-          gpsStatus.className = "hint ok";
-          return;
-        }
-      } catch {}
+      const primeiraFoto = arquivosSelecionados.find(a => !a.isVid);
+      if (primeiraFoto) {
+        try {
+          const exif = await Promise.race([
+            exifr.parse(primeiraFoto.file, ["latitude", "longitude"]),
+            new Promise((_, rej) => setTimeout(() => rej("timeout"), 1500))
+          ]);
+          if (exif && exif.latitude && exif.longitude) {
+            arquivosSelecionados.forEach(a => { a.lat = exif.latitude; a.lng = exif.longitude; });
+            gpsStatus.textContent = "GPS detectado automaticamente! Pode salvar.";
+            gpsStatus.className = "hint ok";
+            return;
+          }
+        } catch {}
+      }
 
-      gpsStatus.textContent = "Sem GPS detectado. Toque em 'Marcar' ou pesquise a cidade.";
+      gpsStatus.textContent = "Toque em 'Marcar' no mapa ou pesquise a cidade para salvar.";
       gpsStatus.className = "hint warn";
     }
 
     function enviarFotosOtimista() {
       if (!tokenValido()) { fazerLogin(false); return; }
-      if (!arquivosSelecionados.length) return alert("Escolha pelo menos uma foto primeiro.");
+      if (!arquivosSelecionados.length) return alert("Escolha pelo menos uma foto ou vídeo primeiro.");
 
-      const fallbackLat = arquivosSelecionados[0].lat;
-      const fallbackLng = arquivosSelecionados[0].lng;
+      const comGps = arquivosSelecionados.find(a => a.lat && a.lng);
+      const fallbackLat = comGps ? comGps.lat : null;
+      const fallbackLng = comGps ? comGps.lng : null;
       if (!selectedLatLng && !(fallbackLat && fallbackLng)) {
         return alert("Toque em 'Marcar' no mapa ou pesquise uma cidade antes de salvar.");
       }
@@ -1195,17 +1222,20 @@
         const lng = item.lng || localPadrao.lng;
         const objLocal = {
           id: `temp_${Date.now()}_${idx}`,
+          nome: item.file.name,
+          mimeType: item.file.type || "",
+          tipo: item.isVid ? "video" : "image",
           titulo, periodo, favorito: false, lat, lng,
-          baseThumb: "", localUrl: item.url, fullUrl: item.url
+          baseThumb: "", localUrl: item.isVid ? "" : item.url, fullUrl: item.isVid ? null : item.url
         };
         fotosCarregadas.push(objLocal);
-        return { file: item.file, lat, lng, objLocal };
+        return { file: item.file, isVid: item.isVid, lat, lng, objLocal };
       });
 
       if (tempMarker) tempMarker.remove();
       document.getElementById("fileInput").value = "";
       document.getElementById("preview-grid").innerHTML = "";
-      document.getElementById("file-label").textContent = "Toque aqui para escolher uma ou várias fotos";
+      document.getElementById("file-label").textContent = "Toque aqui para escolher fotos ou vídeos";
       arquivosSelecionados = [];
       selectedLatLng = null;
 
@@ -1225,14 +1255,20 @@
           name: item.file.name,
           parents: [folderId],
           description: titulo,
-          appProperties: { lat: item.lat.toString(), lng: item.lng.toString(), periodo, favorito: "0" }
+          appProperties: {
+            lat: item.lat.toString(),
+            lng: item.lng.toString(),
+            periodo,
+            favorito: "0",
+            tipo: item.isVid ? "video" : "image"
+          }
         };
         const form = new FormData();
         form.append("metadata", new Blob([JSON.stringify(metadata)], { type: "application/json" }));
         form.append("file", item.file);
 
         try {
-          const res = await fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,thumbnailLink", {
+          const res = await fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,mimeType,thumbnailLink", {
             method: "POST",
             headers: { Authorization: `Bearer ${accessToken}` },
             body: form
@@ -1240,6 +1276,7 @@
           if (res.ok) {
             const created = await res.json();
             item.objLocal.id = created.id;
+            item.objLocal.mimeType = created.mimeType || item.objLocal.mimeType;
             item.objLocal.baseThumb = created.thumbnailLink || "";
             enviadas++;
             mostrarToast(`Enviando ${enviadas}/${total}...`);
@@ -1248,10 +1285,10 @@
       }
 
       salvarCacheLeve();
-      mostrarToast(`${enviadas}/${total} salvas no Drive ✓`, 2400);
+      atualizarMapaELista();
+      mostrarToast(`${enviadas}/${total} salvos no Drive ✓`, 2400);
     }
 
-    // Pop-up do Álbum (grade estilo iPhone)
     function abrirAlbum(alb) {
       fecharTudo();
       albumAtual = alb;
@@ -1259,17 +1296,21 @@
       const customCoverId = capasPersonalizadas[alb.key];
 
       document.getElementById("album-title").textContent = alb.titulo;
-      const qtdTxt = `${alb.fotos.length} ${alb.fotos.length === 1 ? "foto" : "fotos"}`;
+      const qtdTxt = `${alb.fotos.length} ${alb.fotos.length === 1 ? "item" : "itens"}`;
       document.getElementById("album-subtitle").textContent = alb.periodo ? `${qtdTxt} • ${alb.periodo}` : qtdTxt;
       document.getElementById("album-gmaps").href = `https://www.google.com/maps?q=${alb.lat},${alb.lng}`;
 
-      document.getElementById("album-grid").innerHTML = alb.fotos.map((f, idx) => `
-        <div class="album-tile" onclick="abrirLightboxLista(albumAtual.fotos, ${idx})">
-          <img src="${urlThumb(f, perfil.thumbSize)}" loading="lazy" decoding="async" alt="" />
-          ${f.favorito ? `<span class="tile-fav">❤️</span>` : ""}
-          ${f.id === customCoverId ? `<span class="tile-cover">CAPA</span>` : ""}
-        </div>
-      `).join("");
+      document.getElementById("album-grid").innerHTML = alb.fotos.map((f, idx) => {
+        const vid = ehVideo(f);
+        return `
+          <div class="album-tile" onclick="abrirLightboxLista(albumAtual.fotos, ${idx})">
+            <img src="${urlThumb(f, perfil.thumbSize)}" loading="lazy" decoding="async" alt="" />
+            ${f.favorito ? `<span class="tile-fav">❤️</span>` : ""}
+            ${f.id === customCoverId ? `<span class="tile-cover">CAPA</span>` : ""}
+            ${vid ? `<span class="tile-vid">▶ VÍDEO</span>` : ""}
+          </div>
+        `;
+      }).join("");
 
       document.getElementById("more-menu").classList.remove("open");
       document.getElementById("album-backdrop").classList.add("open");
@@ -1291,13 +1332,12 @@
       if (!albumAtual) return;
       const alb = albumAtual;
       fecharTudo();
-      document.getElementById("upload-title").textContent = `Mais fotos em ${alb.titulo}`;
+      document.getElementById("upload-title").textContent = `Mais mídia em ${alb.titulo}`;
       document.getElementById("tituloInput").value = alb.titulo;
       definirLocal(alb.lat, alb.lng, `Adicionando em "${alb.titulo}".`);
       document.getElementById("upload-sheet").classList.add("open");
     }
 
-    // Favoritas
     function abrirFavoritas() {
       fecharTudo();
       const favs = fotosCarregadas.filter(f => f.favorito);
@@ -1314,6 +1354,7 @@
           <div class="album-tile" onclick="abrirLightboxFavoritas(${idx})">
             <img src="${urlThumb(f, perfil.thumbSize)}" loading="lazy" alt="" />
             <span class="tile-fav">❤️</span>
+            ${ehVideo(f) ? `<span class="tile-vid">▶ VÍDEO</span>` : ""}
           </div>
         `).join("");
       }
@@ -1325,23 +1366,23 @@
       abrirLightboxLista(favs, idx);
     }
 
-    // Botão Relembrar (Memória Aleatória)
     function relembrarFoto() {
       if (!fotosCarregadas.length) {
-        mostrarToast("Adicione algumas fotos primeiro!", 2000);
+        mostrarToast("Adicione algumas fotos ou vídeos primeiro!", 2000);
         return;
       }
       const idx = Math.floor(Math.random() * fotosCarregadas.length);
       abrirLightboxLista(fotosCarregadas, idx, true);
     }
 
-    // Lightbox + Swipe + Favoritos + Capa + Compartilhar + HD
     const lbImg = document.getElementById("lightbox-img");
+    const lbVid = document.getElementById("lightbox-video");
     const lbSwipeArea = document.getElementById("lb-swipe-area");
     let touchStartX = 0, touchCurrentX = 0, isSwiping = false;
 
     lbSwipeArea.addEventListener("touchstart", (e) => {
       if (listaLightbox.length <= 1) return;
+      if (ehVideo(listaLightbox[lbIndex])) return; // Deixa o player de vídeo livre
       touchStartX = e.touches[0].clientX;
       touchCurrentX = touchStartX;
       isSwiping = true;
@@ -1366,6 +1407,15 @@
       lbImg.style.opacity = "1";
     });
 
+    function limparVideoAtual() {
+      lbVid.pause();
+      lbVid.removeAttribute("src");
+      if (videoBlobUrlAtual) {
+        URL.revokeObjectURL(videoBlobUrlAtual);
+        videoBlobUrlAtual = null;
+      }
+    }
+
     function abrirLightboxLista(lista, index, isMemoria = false) {
       if (!lista || !lista.length) return;
       listaLightbox = lista;
@@ -1376,10 +1426,12 @@
       atualizarLightbox(isMemoria);
     }
 
-    function atualizarLightbox(isMemoria = false) {
+    async function atualizarLightbox(isMemoria = false) {
+      limparVideoAtual();
       const f = listaLightbox[lbIndex];
       const total = listaLightbox.length;
       const perfil = obterPerfilRede();
+      const isVid = ehVideo(f);
 
       document.getElementById("lb-counter").textContent = `${lbIndex + 1} / ${total}`;
       const prefix = isMemoria ? "✨ Relembre: " : "";
@@ -1392,6 +1444,46 @@
       const favBtn = document.getElementById("btn-lb-fav");
       favBtn.innerHTML = f.favorito ? "❤️ Favorita" : "🤍 Favoritar";
       favBtn.classList.toggle("fav-on", Boolean(f.favorito));
+
+      if (isVid) {
+        lbImg.style.display = "none";
+        lbVid.style.display = "block";
+        document.getElementById("btn-hd").style.display = "none";
+        document.getElementById("btn-share").style.display = "none";
+        document.getElementById("lb-quality").textContent = "Carregando vídeo...";
+
+        if (String(f.id).startsWith("temp_") && f.fullUrl) {
+          lbVid.src = f.fullUrl;
+          document.getElementById("lb-quality").textContent = "VÍDEO";
+          return;
+        }
+
+        if (!tokenValido()) { fazerLogin(false); return; }
+
+        try {
+          const res = await fetch(`https://www.googleapis.com/drive/v3/files/${f.id}?alt=media`, {
+            headers: { Authorization: `Bearer ${accessToken}` }
+          });
+          if (!res.ok) {
+            document.getElementById("lb-quality").textContent = "Erro no vídeo";
+            return;
+          }
+          const blob = await res.blob();
+          if (listaLightbox[lbIndex]?.id !== f.id) return;
+          videoBlobUrlAtual = URL.createObjectURL(blob);
+          lbVid.src = videoBlobUrlAtual;
+          document.getElementById("lb-quality").textContent = "VÍDEO";
+          lbVid.play().catch(() => {});
+        } catch {
+          document.getElementById("lb-quality").textContent = "Sem conexão";
+        }
+        return;
+      }
+
+      // Modo Foto
+      lbVid.style.display = "none";
+      lbImg.style.display = "block";
+      document.getElementById("btn-share").style.display = "inline-flex";
 
       if (f.fullUrl) {
         lbImg.src = f.fullUrl;
@@ -1415,12 +1507,13 @@
     }
 
     function fecharTelaCheia() {
+      limparVideoAtual();
       document.getElementById("lightbox").classList.remove("open");
     }
 
     function forcarAltaQualidade() {
       const f = listaLightbox[lbIndex];
-      if (!f || f.fullUrl || String(f.id).startsWith("temp_")) return;
+      if (!f || ehVideo(f) || f.fullUrl || String(f.id).startsWith("temp_")) return;
       if (!tokenValido()) { fazerLogin(false); return; }
       document.getElementById("lb-quality").textContent = "Carregando HD...";
       baixarFotoOriginal(f);
@@ -1434,7 +1527,7 @@
         if (!res.ok) return null;
         const blob = await res.blob();
         foto.fullUrl = URL.createObjectURL(blob);
-        if (listaLightbox[lbIndex]?.id === foto.id) {
+        if (listaLightbox[lbIndex]?.id === foto.id && !ehVideo(foto)) {
           lbImg.src = foto.fullUrl;
           document.getElementById("lb-quality").textContent = "HD";
           document.getElementById("btn-hd").style.display = "none";
@@ -1449,7 +1542,7 @@
       f.favorito = !f.favorito;
       salvarCacheLeve();
       atualizarLightbox(false);
-      mostrarToast(f.favorito ? "Adicionada às Favoritas ❤️" : "Removida das Favoritas", 1600);
+      mostrarToast(f.favorito ? "Adicionado às Favoritas ❤️" : "Removido das Favoritas", 1600);
 
       if (accessToken && !String(f.id).startsWith("temp_")) {
         fetch(`https://www.googleapis.com/drive/v3/files/${f.id}`, {
@@ -1462,7 +1555,10 @@
 
     function definirComoCapa() {
       const f = listaLightbox[lbIndex];
-      if (!f) return;
+      if (!f || ehVideo(f)) {
+        mostrarToast("Escolha uma foto para ser a capa!", 1800);
+        return;
+      }
       const albKey = `${(f.titulo || "viagem").toLowerCase().trim()}_${f.lat.toFixed(3)}_${f.lng.toFixed(3)}`;
       capasPersonalizadas[albKey] = f.id;
       localStorage.setItem(COVERS_KEY, JSON.stringify(capasPersonalizadas));
@@ -1472,7 +1568,7 @@
 
     async function compartilharFotoAtual() {
       const f = listaLightbox[lbIndex];
-      if (!f) return;
+      if (!f || ehVideo(f)) return;
       mostrarToast("Preparando foto...", 1500);
       try {
         let blob = null;
@@ -1499,7 +1595,7 @@
     async function excluirFotoAtualLightbox() {
       const f = listaLightbox[lbIndex];
       if (!f) return;
-      if (!confirm("Remover esta foto do mapa e enviar para a lixeira do Drive?")) return;
+      if (!confirm("Remover este item do mapa e enviar para a lixeira do Drive?")) return;
 
       fotosCarregadas = fotosCarregadas.filter(item => item.id !== f.id);
       salvarCacheLeve();
@@ -1521,7 +1617,6 @@
       }
     }
 
-    // Retrospectiva com Carro Viajando
     let retroStops = [];
     let retroIdx = 0;
     let retroTimer = null;
@@ -1552,9 +1647,7 @@
     function iniciarRetrospectiva() {
       clearInterval(retroTimer);
       const ano = document.getElementById("retro-year").value;
-      retroStops = ano === "Todos"
-        ? [...albuns]
-        : albuns.filter(a => (a.periodo || "").includes(ano));
+      retroStops = ano === "Todos" ? [...albuns] : albuns.filter(a => (a.periodo || "").includes(ano));
       if (!retroStops.length) retroStops = [...albuns];
 
       document.getElementById("retro-summary").textContent =
@@ -1571,12 +1664,9 @@
         const frac = retroStops.length === 1 ? 0.5 : i / (retroStops.length - 1);
         const pt = path.getPointAtLength(len * frac);
         const dot = document.createElementNS("http://www.w3.org/2000/svg", "circle");
-        dot.setAttribute("cx", pt.x);
-        dot.setAttribute("cy", pt.y);
-        dot.setAttribute("r", "5");
-        dot.setAttribute("fill", "#ffd60a");
-        dot.setAttribute("stroke", "#020617");
-        dot.setAttribute("stroke-width", "1.5");
+        dot.setAttribute("cx", pt.x); dot.setAttribute("cy", pt.y);
+        dot.setAttribute("r", "5"); dot.setAttribute("fill", "#ffd60a");
+        dot.setAttribute("stroke", "#020617"); dot.setAttribute("stroke-width", "1.5");
         svgStops.appendChild(dot);
       });
 
@@ -1603,7 +1693,7 @@
       document.getElementById("retro-img").src = urlThumb(capa, 800);
       document.getElementById("retro-place").textContent = st.titulo;
       document.getElementById("retro-date").textContent =
-        `${st.periodo ? st.periodo + " • " : ""}${st.fotos.length} ${st.fotos.length === 1 ? "foto" : "fotos"}`;
+        `${st.periodo ? st.periodo + " • " : ""}${st.fotos.length} ${st.fotos.length === 1 ? "item" : "itens"}`;
 
       const pct = retroStops.length === 1 ? 100 : Math.round(((idx + 1) / retroStops.length) * 100);
       document.getElementById("retro-progress-fill").style.width = `${pct}%`;
@@ -1639,7 +1729,7 @@
 
     function abrirUpload() {
       fecharTudo();
-      document.getElementById("upload-title").textContent = "Adicionar Fotos";
+      document.getElementById("upload-title").textContent = "Adicionar Fotos e Vídeos";
       document.getElementById("upload-sheet").classList.add("open");
     }
 
@@ -1672,7 +1762,7 @@
     function renderizarLista() {
       const container = document.getElementById("places-list");
       if (albuns.length === 0) {
-        container.innerHTML = `<p class="hint" style="text-align:center; padding:24px;">Nenhuma foto adicionada ainda.</p>`;
+        container.innerHTML = `<p class="hint" style="text-align:center; padding:24px;">Nenhuma mídia adicionada ainda.</p>`;
         return;
       }
       container.innerHTML = albuns.map((alb, i) => {
@@ -1685,7 +1775,7 @@
             </div>
             <div class="place-info">
               <strong>${alb.titulo}</strong>
-              <small>${alb.fotos.length} ${alb.fotos.length === 1 ? "foto" : "fotos"}${alb.periodo ? " • " + alb.periodo : ""}</small>
+              <small>${alb.fotos.length} ${alb.fotos.length === 1 ? "item" : "itens"}${alb.periodo ? " • " + alb.periodo : ""}</small>
             </div>
             <span style="color:#64748b; font-size:20px; padding-right:4px;">›</span>
           </div>
