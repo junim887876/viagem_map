@@ -4,15 +4,13 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Nossas Viagens" />
-  <meta name="theme-color" content="#f2f2f7" />
+  <meta name="theme-color" content="#0b0f19" />
   <title>Nossas Viagens</title>
 
-  <!-- Leaflet -->
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
-  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
+  <!-- MapLibre GL CSS (Mesmo mapa satélite do SolarInvest) -->
+  <link href="https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.css" rel="stylesheet" />
 
   <!-- Google OAuth 2.0 + EXIF -->
   <script src="https://accounts.google.com/gsi/client" async defer></script>
@@ -20,15 +18,18 @@
 
   <style>
     :root {
-      --glass: rgba(255, 255, 255, 0.72);
-      --glass-strong: rgba(255, 255, 255, 0.9);
-      --border: rgba(255, 255, 255, 0.78);
-      --shadow: 0 12px 32px rgba(0, 0, 0, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.85);
-      --blur: blur(26px) saturate(190%);
-      --text: #1c1c1e;
-      --muted: #6c6c70;
-      --blue: #007aff;
-      --red: #ff3b30;
+      --bg: #0b0f19;
+      --glass: rgba(15, 23, 42, 0.72);
+      --glass-strong: rgba(15, 23, 42, 0.9);
+      --glass-light: rgba(255, 255, 255, 0.14);
+      --border: rgba(255, 255, 255, 0.18);
+      --shadow: 0 18px 44px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+      --blur: blur(26px) saturate(180%);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --blue: #0a84ff;
+      --red: #ff453a;
+      --green: #30d158;
       --safe-top: env(safe-area-inset-top, 0px);
       --safe-bottom: env(safe-area-inset-bottom, 0px);
     }
@@ -39,98 +40,125 @@
       height: 100%; width: 100%; overflow: hidden;
       font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", sans-serif;
       color: var(--text);
-      background: #e5e5ea;
-      touch-action: pan-x pan-y;
+      background: #020617;
+      overscroll-behavior: none;
+      -webkit-font-smoothing: antialiased;
     }
 
-    #map { height: 100%; width: 100%; z-index: 1; }
+    #map { width: 100%; height: 100%; background: #020617; }
 
-    /* Controles de Zoom discretos no estilo iOS */
-    .leaflet-control-zoom {
-      border: none !important;
-      box-shadow: var(--shadow) !important;
-      border-radius: 16px !important;
-      overflow: hidden;
-      margin-right: 14px !important;
-      margin-bottom: calc(96px + var(--safe-bottom)) !important;
+    /* Controles de zoom MapLibre no estilo Glass */
+    .maplibregl-ctrl-bottom-right {
+      right: 14px !important;
+      bottom: calc(96px + var(--safe-bottom)) !important;
     }
-    .leaflet-control-zoom a {
+    .maplibregl-ctrl-group {
       background: var(--glass) !important;
       backdrop-filter: var(--blur) !important;
       -webkit-backdrop-filter: var(--blur) !important;
-      color: var(--text) !important;
-      border-bottom: 1px solid rgba(0, 0, 0, 0.06) !important;
-      width: 38px !important; height: 38px !important; line-height: 38px !important;
-      font-weight: 500 !important;
+      border: 1px solid var(--border) !important;
+      border-radius: 16px !important;
+      box-shadow: var(--shadow) !important;
+      overflow: hidden;
     }
+    .maplibregl-ctrl-group button {
+      width: 40px !important; height: 40px !important;
+      background: transparent !important;
+      border-bottom: 1px solid rgba(255,255,255,0.1) !important;
+    }
+    .maplibregl-ctrl-icon { filter: invert(1); }
 
     /* Tela de Login Nativa iOS */
     #login-screen {
-      position: fixed; inset: 0; z-index: 4000;
+      position: fixed; inset: 0; z-index: 5000;
       background:
-        radial-gradient(circle at 15% 15%, rgba(90, 200, 250, 0.55), transparent 45%),
-        radial-gradient(circle at 85% 25%, rgba(175, 82, 222, 0.45), transparent 45%),
-        radial-gradient(circle at 50% 90%, rgba(0, 122, 255, 0.5), transparent 50%),
-        #0c1222;
+        radial-gradient(circle at 20% 20%, rgba(10, 132, 255, 0.35), transparent 45%),
+        radial-gradient(circle at 80% 30%, rgba(94, 92, 230, 0.32), transparent 45%),
+        radial-gradient(circle at 50% 85%, rgba(48, 209, 88, 0.2), transparent 50%),
+        #020617;
       display: flex; align-items: center; justify-content: center; padding: 24px;
     }
     .login-card {
       width: 100%; max-width: 350px; padding: 38px 28px;
       border-radius: 34px;
-      background: rgba(255, 255, 255, 0.16);
+      background: rgba(15, 23, 42, 0.65);
       backdrop-filter: blur(34px) saturate(180%);
       -webkit-backdrop-filter: blur(34px) saturate(180%);
-      border: 1px solid rgba(255, 255, 255, 0.3);
-      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.45);
-      text-align: center; color: #fff;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      box-shadow: 0 28px 70px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+      text-align: center;
       display: flex; flex-direction: column; align-items: center; gap: 14px;
     }
     .app-icon {
       width: 74px; height: 74px; border-radius: 22px;
-      background: linear-gradient(145deg, #34c759, #007aff);
+      background: linear-gradient(145deg, #0a84ff, #30d158);
       display: flex; align-items: center; justify-content: center;
-      box-shadow: 0 12px 24px rgba(0, 122, 255, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.6);
-      margin-bottom: 4px;
+      box-shadow: 0 14px 28px rgba(10, 132, 255, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.5);
     }
     .login-card h1 { font-size: 26px; font-weight: 700; letter-spacing: -0.03em; }
-    .login-card p { font-size: 14px; color: rgba(255, 255, 255, 0.82); line-height: 1.45; }
+    .login-card p { font-size: 14px; color: rgba(248, 250, 252, 0.78); line-height: 1.45; }
 
     /* Botões */
     .btn-primary {
       width: 100%; border: none;
-      background: linear-gradient(180deg, #1a88ff 0%, #007aff 100%);
+      background: linear-gradient(180deg, #2196ff 0%, #0a84ff 100%);
       color: #fff; padding: 14px 20px; border-radius: 999px;
       font-size: 15px; font-weight: 600; letter-spacing: -0.01em;
       cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-      box-shadow: 0 10px 24px rgba(0, 122, 255, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.4);
-      transition: transform 0.12s ease;
+      box-shadow: 0 10px 26px rgba(10, 132, 255, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+      transition: transform 0.12s ease, opacity 0.15s ease;
     }
     .btn-primary:active { transform: scale(0.96); }
-    .btn-primary:disabled { opacity: 0.55; }
+    .btn-primary:disabled { opacity: 0.55; cursor: not-allowed; }
 
     .btn-soft {
-      border: 1px solid rgba(0, 0, 0, 0.06);
-      background: rgba(118, 118, 128, 0.12);
-      color: var(--text); padding: 11px 16px; border-radius: 14px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.1);
+      color: #fff; padding: 11px 16px; border-radius: 14px;
       font-size: 14px; font-weight: 600; cursor: pointer;
       display: inline-flex; align-items: center; justify-content: center; gap: 6px;
       text-decoration: none;
     }
     .btn-danger {
-      border: none; background: rgba(255, 59, 48, 0.14); color: var(--red);
-      padding: 8px 14px; border-radius: 999px; font-size: 13px; font-weight: 600; cursor: pointer;
+      border: 1px solid rgba(255, 69, 58, 0.3);
+      background: rgba(255, 69, 58, 0.16); color: #ff6961;
+      padding: 8px 16px; border-radius: 999px; font-size: 13px; font-weight: 600; cursor: pointer;
     }
 
-    /* Barra de Busca Flutuante estilo Apple Maps */
+    /* Pílula discreta de sincronização em segundo plano (Toast) */
+    #sync-toast {
+      position: fixed;
+      top: calc(74px + var(--safe-top));
+      left: 50%; transform: translateX(-50%) translateY(-16px);
+      z-index: 2500;
+      background: var(--glass-strong);
+      backdrop-filter: var(--blur);
+      -webkit-backdrop-filter: var(--blur);
+      border: 1px solid var(--border);
+      color: #fff; padding: 9px 16px; border-radius: 999px;
+      font-size: 12px; font-weight: 600;
+      display: flex; align-items: center; gap: 8px;
+      box-shadow: var(--shadow);
+      opacity: 0; pointer-events: none;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+    #sync-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+    .spinner {
+      width: 12px; height: 12px; border-radius: 50%;
+      border: 2px solid rgba(255,255,255,0.25);
+      border-top-color: var(--blue);
+      animation: spin 0.7s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Barra de Busca Flutuante estilo Apple Maps (Dark Glass) */
     #search-wrap {
       position: fixed;
       top: calc(12px + var(--safe-top));
       left: 14px; right: 14px;
       max-width: 460px; margin: 0 auto;
       z-index: 1200;
-      display: none;
-      flex-direction: column;
-      gap: 8px;
+      display: none; flex-direction: column; gap: 8px;
     }
     .search-bar {
       display: flex; align-items: center; gap: 10px;
@@ -139,17 +167,17 @@
       -webkit-backdrop-filter: var(--blur);
       border: 1px solid var(--border);
       box-shadow: var(--shadow);
-      border-radius: 20px;
-      padding: 10px 14px;
+      border-radius: 20px; padding: 10px 14px;
     }
     .search-bar input {
       flex: 1; border: none; background: transparent;
-      font-size: 16px; color: var(--text); outline: none;
+      font-size: 16px; color: #fff; outline: none;
     }
-    .search-bar input::placeholder { color: #8e8e93; }
+    .search-bar input::placeholder { color: rgba(248, 250, 252, 0.55); }
     .search-badge {
-      font-size: 12px; font-weight: 700; color: var(--blue);
-      background: rgba(0, 122, 255, 0.12);
+      font-size: 12px; font-weight: 700; color: #fff;
+      background: rgba(10, 132, 255, 0.3);
+      border: 1px solid rgba(10, 132, 255, 0.45);
       padding: 4px 10px; border-radius: 999px; white-space: nowrap;
     }
     #search-results {
@@ -157,22 +185,17 @@
       backdrop-filter: var(--blur);
       -webkit-backdrop-filter: var(--blur);
       border: 1px solid var(--border);
-      border-radius: 18px;
-      box-shadow: var(--shadow);
-      overflow: hidden;
-      display: none;
-      max-height: 240px;
-      overflow-y: auto;
+      border-radius: 18px; box-shadow: var(--shadow);
+      overflow: hidden; display: none; max-height: 240px; overflow-y: auto;
     }
     .search-item {
       padding: 12px 16px;
-      border-bottom: 1px solid rgba(0, 0, 0, 0.06);
-      cursor: pointer;
-      display: flex; align-items: center; gap: 10px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      cursor: pointer; display: flex; align-items: center; gap: 10px;
     }
     .search-item:last-child { border-bottom: none; }
-    .search-item:active { background: rgba(0, 122, 255, 0.08); }
-    .search-item strong { font-size: 14px; display: block; color: var(--text); }
+    .search-item:active { background: rgba(255, 255, 255, 0.08); }
+    .search-item strong { font-size: 14px; display: block; color: #fff; }
     .search-item small { font-size: 12px; color: var(--muted); display: block; }
 
     /* Dock Inferior Flutuante estilo iPhone */
@@ -187,23 +210,22 @@
       backdrop-filter: var(--blur);
       -webkit-backdrop-filter: var(--blur);
       border: 1px solid var(--border);
-      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+      box-shadow: var(--shadow);
     }
     .nav-btn {
-      border: none; background: transparent; color: var(--muted);
+      border: none; background: transparent; color: rgba(248,250,252,0.7);
       height: 46px; padding: 0 16px; border-radius: 999px;
       display: inline-flex; align-items: center; gap: 6px;
       font-size: 13px; font-weight: 600; cursor: pointer;
       transition: all 0.18s ease;
     }
     .nav-btn.active {
-      background: rgba(255, 255, 255, 0.85); color: var(--text);
-      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
+      background: rgba(255, 255, 255, 0.16); color: #fff;
     }
     .nav-btn.add-btn {
-      background: linear-gradient(180deg, #1a88ff 0%, #007aff 100%);
+      background: linear-gradient(180deg, #2196ff 0%, #0a84ff 100%);
       color: #fff; padding: 0 20px;
-      box-shadow: 0 6px 18px rgba(0, 122, 255, 0.36);
+      box-shadow: 0 6px 18px rgba(10, 132, 255, 0.4);
     }
 
     /* Banner de Marcação no Mapa */
@@ -211,161 +233,211 @@
       position: fixed;
       top: calc(74px + var(--safe-top)); left: 14px; right: 14px;
       max-width: 420px; margin: 0 auto; z-index: 1300;
-      background: rgba(0, 122, 255, 0.94); color: #fff;
+      background: rgba(10, 132, 255, 0.94); color: #fff;
       padding: 10px 12px 10px 18px; border-radius: 999px;
       font-size: 13px; font-weight: 600;
       display: none; justify-content: space-between; align-items: center;
-      box-shadow: 0 10px 26px rgba(0, 122, 255, 0.35);
+      box-shadow: 0 10px 26px rgba(10, 132, 255, 0.4);
     }
 
-    /* Gavetas (Bottom Sheets iOS) */
+    /* POP-UP FLUIDO DO ÁLBUM (Centro da tela estilo iOS) */
+    #album-backdrop {
+      position: fixed; inset: 0; z-index: 2200;
+      background: rgba(2, 6, 23, 0.55);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      display: flex; align-items: center; justify-content: center;
+      padding: 18px;
+      opacity: 0; pointer-events: none;
+      transition: opacity 0.24s ease;
+    }
+    #album-backdrop.open { opacity: 1; pointer-events: auto; }
+
+    .album-popup {
+      width: 100%; max-width: 440px; max-height: 82vh;
+      background: rgba(15, 23, 42, 0.88);
+      backdrop-filter: blur(36px) saturate(190%);
+      -webkit-backdrop-filter: blur(36px) saturate(190%);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 28px;
+      padding: 18px;
+      display: flex; flex-direction: column; gap: 14px;
+      box-shadow: 0 28px 70px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+      transform: scale(0.92) translateY(14px);
+      transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+      position: relative;
+    }
+    #album-backdrop.open .album-popup { transform: scale(1) translateY(0); }
+
+    .album-header {
+      display: flex; justify-content: space-between; align-items: flex-start; gap: 10px;
+    }
+    .album-header h2 { font-size: 19px; font-weight: 700; letter-spacing: -0.02em; color: #fff; }
+    .album-subtitle { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .album-actions-top { display: flex; align-items: center; gap: 8px; position: relative; }
+
+    .icon-circle-btn {
+      width: 34px; height: 34px; border-radius: 50%;
+      border: 1px solid rgba(255,255,255,0.16);
+      background: rgba(255,255,255,0.1);
+      color: #fff; font-size: 18px; font-weight: 600;
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer; transition: background 0.15s, transform 0.12s;
+    }
+    .icon-circle-btn:active { transform: scale(0.92); background: rgba(255,255,255,0.2); }
+
+    /* Menu suspenso elegante dentro do botão "Mais opções" (•••) */
+    .more-menu {
+      position: absolute; top: 42px; right: 0; z-index: 20;
+      min-width: 210px;
+      background: rgba(30, 41, 59, 0.96);
+      backdrop-filter: blur(28px);
+      -webkit-backdrop-filter: blur(28px);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 18px;
+      padding: 6px;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55);
+      display: none; flex-direction: column; gap: 2px;
+      transform-origin: top right;
+      animation: popIn 0.16s ease;
+    }
+    .more-menu.open { display: flex; }
+    @keyframes popIn {
+      from { opacity: 0; transform: scale(0.92); }
+      to { opacity: 1; transform: scale(1); }
+    }
+    .menu-item {
+      width: 100%; border: none; background: transparent;
+      color: #fff; font-size: 14px; font-weight: 500;
+      padding: 11px 12px; border-radius: 12px;
+      display: flex; align-items: center; gap: 10px;
+      cursor: pointer; text-decoration: none; text-align: left;
+    }
+    .menu-item:active { background: rgba(255, 255, 255, 0.12); }
+    .menu-item svg { color: var(--blue); flex-shrink: 0; }
+
+    /* Grade fluida das fotos dentro do pop-up */
+    .album-grid {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
+      overflow-y: auto; max-height: 58vh; padding-right: 2px;
+    }
+    .album-tile {
+      aspect-ratio: 1 / 1; border-radius: 12px; overflow: hidden;
+      background: rgba(255,255,255,0.06); cursor: pointer;
+    }
+    .album-tile img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+    /* Gavetas (Bottom Sheets iOS Dark Glass) */
     .sheet-backdrop {
       position: fixed; inset: 0; z-index: 2000;
-      background: rgba(0, 0, 0, 0.28);
-      backdrop-filter: blur(4px);
-      -webkit-backdrop-filter: blur(4px);
+      background: rgba(2, 6, 23, 0.55);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
       display: none; align-items: flex-end; justify-content: center;
     }
     .sheet-backdrop.open { display: flex; }
     .sheet {
       width: 100%; max-width: 520px; max-height: 86vh; overflow-y: auto;
-      background: rgba(242, 242, 247, 0.94);
+      background: rgba(15, 23, 42, 0.94);
       backdrop-filter: blur(38px) saturate(190%);
       -webkit-backdrop-filter: blur(38px) saturate(190%);
-      border-top: 1px solid rgba(255, 255, 255, 0.8);
+      border-top: 1px solid rgba(255, 255, 255, 0.18);
       border-radius: 30px 30px 0 0;
       padding: 10px 20px calc(26px + var(--safe-bottom));
       display: flex; flex-direction: column; gap: 14px;
-      box-shadow: 0 -18px 48px rgba(0, 0, 0, 0.18);
+      box-shadow: 0 -18px 48px rgba(0, 0, 0, 0.45);
     }
-    .handle { width: 38px; height: 5px; border-radius: 999px; background: rgba(60, 60, 67, 0.28); margin: 0 auto 2px; }
-    .sheet-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+    .handle { width: 38px; height: 5px; border-radius: 999px; background: rgba(255, 255, 255, 0.28); margin: 0 auto 2px; }
+    .sheet-header { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
     .sheet-header h2 { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
-    .sheet-subtitle { font-size: 13px; color: var(--muted); margin-top: 2px; }
-    .close-btn {
-      width: 32px; height: 32px; border-radius: 50%; border: none; flex-shrink: 0;
-      background: rgba(118, 118, 128, 0.16); color: var(--text);
-      font-size: 18px; font-weight: 600; cursor: pointer;
-    }
 
-    /* Grupos estilo Ajustes do iPhone */
+    /* Grupos estilo iOS */
     .ios-group {
-      background: #fff; border-radius: 16px; padding: 12px 14px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 16px; padding: 12px 14px;
       display: flex; flex-direction: column; gap: 10px;
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.03);
     }
-    .ios-label { font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.03em; margin-bottom: 2px; }
+    .ios-label { font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
     .ios-input, .ios-select {
-      width: 100%; border: 1px solid rgba(0, 0, 0, 0.08);
-      background: #f2f2f7; border-radius: 12px;
-      padding: 12px 14px; font-size: 15px; color: var(--text); outline: none;
+      width: 100%; border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(2, 6, 23, 0.7); border-radius: 12px;
+      padding: 12px 14px; font-size: 15px; color: #fff; outline: none;
     }
     .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 
     .file-drop {
-      border: 1.5px dashed rgba(0, 122, 255, 0.45);
-      background: rgba(0, 122, 255, 0.06);
-      color: var(--blue); border-radius: 18px;
+      border: 1.5px dashed rgba(10, 132, 255, 0.55);
+      background: rgba(10, 132, 255, 0.1);
+      color: #60a5fa; border-radius: 18px;
       padding: 16px; text-align: center; font-size: 15px; font-weight: 600; cursor: pointer;
     }
     #preview-grid {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 6px;
-      margin-top: 12px;
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 12px;
     }
     #preview-grid img {
-      width: 100%;
-      aspect-ratio: 1 / 1;
-      object-fit: cover;
-      border-radius: 10px;
-      border: 1px solid rgba(255, 255, 255, 0.8);
-    }
-
-    /* Grade do Álbum do Lugar */
-    .album-grid {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 6px;
-    }
-    .album-tile {
-      position: relative;
-      aspect-ratio: 1 / 1;
-      border-radius: 12px;
-      overflow: hidden;
-      background: #d1d1d6;
-      cursor: pointer;
-    }
-    .album-tile img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      display: block;
+      width: 100%; aspect-ratio: 1 / 1; object-fit: cover; border-radius: 10px;
     }
 
     .hint { font-size: 12px; color: var(--muted); line-height: 1.4; }
-    .hint.ok { color: #248a3d; font-weight: 600; }
-    .hint.warn { color: #c93400; font-weight: 600; }
+    .hint.ok { color: #30d158; font-weight: 600; }
+    .hint.warn { color: #ffd60a; font-weight: 600; }
 
-    /* Lista de Viagens (Agrupada por lugar) */
+    /* Lista de Viagens */
     .place-item {
       display: flex; align-items: center; gap: 12px;
-      background: #fff; padding: 10px; border-radius: 16px;
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04); cursor: pointer;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      padding: 10px; border-radius: 16px; cursor: pointer;
     }
     .place-thumb-wrap { position: relative; width: 58px; height: 58px; flex-shrink: 0; }
     .place-thumb-wrap img { width: 100%; height: 100%; border-radius: 12px; object-fit: cover; }
     .place-count-badge {
       position: absolute; bottom: -4px; right: -4px;
-      background: var(--blue); color: #fff;
-      font-size: 11px; font-weight: 700;
+      background: var(--blue); color: #fff; font-size: 11px; font-weight: 700;
       min-width: 20px; height: 20px; padding: 0 5px;
-      border-radius: 999px; border: 2px solid #fff;
+      border-radius: 999px; border: 2px solid #0f172a;
       display: flex; align-items: center; justify-content: center;
     }
     .place-info { flex: 1; min-width: 0; }
-    .place-info strong { font-size: 15px; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .place-info strong { font-size: 15px; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #fff; }
     .place-info small { font-size: 12px; color: var(--muted); }
 
-    /* Pino redondo da foto com selo de quantidade */
-    .pin-wrap { position: relative; width: 46px; height: 46px; }
+    /* Pino redondo da foto no mapa satélite */
+    .pin-wrap { position: relative; width: 48px; height: 48px; cursor: pointer; }
     .photo-pin {
-      width: 46px; height: 46px; border-radius: 50%;
+      width: 48px; height: 48px; border-radius: 50%;
       border: 3px solid #fff;
       background-size: cover; background-position: center;
-      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.3);
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.55);
+      transition: transform 0.15s ease;
     }
+    .pin-wrap:active .photo-pin { transform: scale(0.92); }
     .pin-badge {
       position: absolute; top: -4px; right: -4px;
-      background: var(--blue); color: #fff;
-      font-size: 11px; font-weight: 700;
+      background: var(--blue); color: #fff; font-size: 11px; font-weight: 700;
       min-width: 21px; height: 21px; padding: 0 5px;
-      border-radius: 999px; border: 2px solid #fff;
+      border-radius: 999px; border: 2px solid #0f172a;
       display: flex; align-items: center; justify-content: center;
-      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
     }
 
-    /* Tela cheia com navegação (Anterior / Próxima / Excluir) */
+    /* Tela cheia (Lightbox) */
     #lightbox {
-      position: fixed; inset: 0; z-index: 5000;
+      position: fixed; inset: 0; z-index: 5500;
       background: rgba(0, 0, 0, 0.96); backdrop-filter: blur(18px);
       display: none; flex-direction: column; justify-content: space-between;
       padding: calc(16px + var(--safe-top)) 16px calc(24px + var(--safe-bottom));
     }
     #lightbox.open { display: flex; }
     .lb-top { display: flex; justify-content: space-between; align-items: center; color: #fff; }
-    .lb-close {
-      background: rgba(255, 255, 255, 0.16); color: #fff; border: none;
-      width: 38px; height: 38px; border-radius: 50%; font-size: 22px; cursor: pointer;
-    }
     .lb-img-wrap { flex: 1; display: flex; align-items: center; justify-content: center; position: relative; min-height: 0; padding: 12px 0; }
     #lightbox-img { max-width: 100%; max-height: 100%; border-radius: 14px; object-fit: contain; }
     .lb-nav {
       position: absolute; top: 50%; transform: translateY(-50%);
       width: 42px; height: 42px; border-radius: 50%; border: none;
-      background: rgba(255, 255, 255, 0.18); color: #fff;
-      font-size: 22px; font-weight: 600; cursor: pointer;
-      display: flex; align-items: center; justify-content: center;
+      background: rgba(255, 255, 255, 0.16); color: #fff;
+      font-size: 24px; cursor: pointer; display: flex; align-items: center; justify-content: center;
     }
     .lb-prev { left: 4px; }
     .lb-next { right: 4px; }
@@ -390,10 +462,16 @@
     </div>
   </div>
 
+  <!-- Toast discreto de upload em segundo plano -->
+  <div id="sync-toast">
+    <div class="spinner" id="sync-spinner"></div>
+    <span id="sync-text">Sincronizando...</span>
+  </div>
+
   <!-- Barra de Pesquisa de Cidades -->
   <div id="search-wrap">
     <div class="search-bar">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8e8e93" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
         <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
       </svg>
       <input type="text" id="citySearch" placeholder="Buscar cidade ou lugar..." autocomplete="off" oninput="aoDigitarCidade(this.value)" />
@@ -408,12 +486,12 @@
     <button style="background:rgba(255,255,255,0.22); border:none; color:#fff; padding:6px 12px; border-radius:999px; font-weight:600; font-size:12px;" onclick="cancelarEscolhaLocal()">Cancelar</button>
   </div>
 
-  <!-- Mapa-Múndi -->
+  <!-- Mapa-Múndi Satélite (MapLibre GL) -->
   <div id="map"></div>
 
   <!-- Dock Inferior estilo iPhone -->
   <div id="bottom-nav">
-    <button class="nav-btn active" id="nav-mapa" onclick="fecharGavetas()">
+    <button class="nav-btn active" id="nav-mapa" onclick="fecharTudo()">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
         <polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/>
       </svg>
@@ -433,34 +511,51 @@
     </button>
   </div>
 
-  <!-- Gaveta: Álbum do Lugar (Ver todas as fotos + Adicionar mais ali) -->
-  <div class="sheet-backdrop" id="album-sheet" onclick="if(event.target===this) fecharGavetas()">
-    <div class="sheet">
-      <div class="handle"></div>
-      <div class="sheet-header">
+  <!-- POP-UP FLUIDO DO ÁLBUM (com "Mais opções" •••) -->
+  <div id="album-backdrop" onclick="if(event.target===this) fecharAlbum()">
+    <div class="album-popup" onclick="fecharMenuOpcoes(event)">
+      <div class="album-header">
         <div>
           <h2 id="album-title">Lugar</h2>
-          <div class="sheet-subtitle" id="album-subtitle">0 fotos</div>
+          <div class="album-subtitle" id="album-subtitle">0 fotos</div>
         </div>
-        <button class="close-btn" onclick="fecharGavetas()">×</button>
+        <div class="album-actions-top">
+          <button class="icon-circle-btn" id="btn-more-options" title="Mais opções" onclick="toggleMenuOpcoes(event)">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+              <circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/>
+            </svg>
+          </button>
+          <button class="icon-circle-btn" onclick="fecharAlbum()">×</button>
+
+          <!-- Menu suspenso elegante -->
+          <div class="more-menu" id="more-menu">
+            <button class="menu-item" onclick="adicionarMaisNoAlbumAtual()">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+              </svg>
+              Adicionar mais fotos
+            </button>
+            <a class="menu-item" id="album-gmaps" href="#" target="_blank">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="3 11 22 2 13 21 11 13 3 11"/>
+              </svg>
+              Abrir no Google Maps
+            </a>
+          </div>
+        </div>
       </div>
 
       <div class="album-grid" id="album-grid"></div>
-
-      <div class="row-2" style="margin-top:4px;">
-        <button class="btn-primary" onclick="adicionarMaisNoAlbumAtual()">+ Adicionar mais</button>
-        <a class="btn-soft" id="album-gmaps" href="#" target="_blank">Google Maps ↗</a>
-      </div>
     </div>
   </div>
 
-  <!-- Gaveta: Adicionar Uma ou Várias Fotos -->
-  <div class="sheet-backdrop" id="upload-sheet" onclick="if(event.target===this) fecharGavetas()">
+  <!-- Gaveta: Adicionar Uma ou Várias Fotos (Upload instantâneo em 2º plano) -->
+  <div class="sheet-backdrop" id="upload-sheet" onclick="if(event.target===this) fecharTudo()">
     <div class="sheet">
       <div class="handle"></div>
       <div class="sheet-header">
         <h2 id="upload-title">Adicionar Fotos</h2>
-        <button class="close-btn" onclick="fecharGavetas()">×</button>
+        <button class="icon-circle-btn" onclick="fecharTudo()">×</button>
       </div>
 
       <div class="file-drop" onclick="document.getElementById('fileInput').click()">
@@ -468,10 +563,10 @@
         <div id="preview-grid"></div>
         <input type="file" id="fileInput" accept="image/*" multiple style="display:none" onchange="aoSelecionarFotos(event)" />
       </div>
-      <div id="gps-status" class="hint">Você pode pesquisar uma cidade no topo ou deixar o app ler o GPS de cada foto automaticamente.</div>
+      <div id="gps-status" class="hint">Pesquise uma cidade no topo ou deixe o app ler o GPS de cada foto.</div>
 
       <div class="ios-group">
-        <div class="ios-label">Detalhes (aplicado às fotos selecionadas)</div>
+        <div class="ios-label">Detalhes (aplicado às fotos)</div>
         <input type="text" class="ios-input" id="tituloInput" placeholder="Título ou cidade (ex: Gramado)" />
         <div class="row-2">
           <select class="ios-select" id="mesInput">
@@ -496,39 +591,38 @@
       </div>
 
       <div class="ios-group">
-        <div class="ios-label">Localização padrão (opcional se as fotos tiverem GPS)</div>
+        <div class="ios-label">Localização padrão</div>
         <div style="display:flex; gap:8px;">
           <input type="text" class="ios-input" id="coordInput" placeholder="Nenhuma selecionada" readonly style="flex:1;" />
           <button type="button" class="btn-soft" onclick="ativarEscolhaNoMapa()">Marcar</button>
         </div>
       </div>
 
-      <button class="btn-primary" id="btnSalvar" onclick="enviarFotos()">Salvar no Mapa</button>
-      <div id="upload-status" class="hint" style="text-align:center;"></div>
+      <button class="btn-primary" id="btnSalvar" onclick="enviarFotosOtimista()">Salvar no Mapa</button>
     </div>
   </div>
 
   <!-- Gaveta: Lista de Lugares -->
-  <div class="sheet-backdrop" id="list-sheet" onclick="if(event.target===this) fecharGavetas()">
+  <div class="sheet-backdrop" id="list-sheet" onclick="if(event.target===this) fecharTudo()">
     <div class="sheet">
       <div class="handle"></div>
       <div class="sheet-header">
         <h2>Lugares Visitados</h2>
-        <button class="close-btn" onclick="fecharGavetas()">×</button>
+        <button class="icon-circle-btn" onclick="fecharTudo()">×</button>
       </div>
       <div style="display:flex; justify-content:space-between; align-items:center;">
         <span class="hint" id="list-count">0 lugares • 0 fotos</span>
-        <button class="btn-soft" style="padding:6px 12px; font-size:12px;" onclick="fecharGavetas(); ajustarZoomTotal();">Ver todos no mapa</button>
+        <button class="btn-soft" style="padding:6px 12px; font-size:12px;" onclick="fecharTudo(); ajustarZoomTotal();">Ver todos</button>
       </div>
       <div id="places-list" style="display:flex; flex-direction:column; gap:10px;"></div>
     </div>
   </div>
 
-  <!-- Tela Cheia (com navegação entre fotos do mesmo lugar) -->
+  <!-- Tela Cheia (Lightbox) -->
   <div id="lightbox">
     <div class="lb-top">
       <span id="lb-counter" style="font-size:14px; font-weight:600;">1 / 1</span>
-      <button class="lb-close" onclick="fecharTelaCheia()">×</button>
+      <button class="icon-circle-btn" onclick="fecharTelaCheia()">×</button>
     </div>
     <div class="lb-img-wrap">
       <button class="lb-nav lb-prev" id="lb-prev" onclick="navegarLightbox(-1)">‹</button>
@@ -537,12 +631,12 @@
     </div>
     <div class="lb-bottom">
       <div class="lb-caption" id="lightbox-caption"></div>
-      <button class="btn-danger" id="lb-delete-btn" onclick="excluirFotoAtualLightbox()">Excluir esta foto</button>
+      <button class="btn-danger" onclick="excluirFotoAtualLightbox()">Excluir esta foto</button>
     </div>
   </div>
 
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+  <!-- MapLibre GL JS -->
+  <script src="https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.js"></script>
 
   <script>
     const CLIENT_ID = "1006156079127-u6h5038bpijgudcelhi709rr81hqmqoi.apps.googleusercontent.com";
@@ -552,10 +646,11 @@
     let accessToken = null;
     let folderId = null;
     let fotosCarregadas = [];
-    let albuns = []; // Grupos por lugar: { key, titulo, periodo, lat, lng, fotos: [] }
+    let albuns = [];
     let albumAtual = null;
     let lbIndex = 0;
 
+    let mapMarkers = [];
     let selectedLatLng = null;
     let escolhendoLocal = false;
     let tempMarker = null;
@@ -573,28 +668,32 @@
       }
     })();
 
-    // Mapa com ZOOM DE DUPLO CLIQUE DESATIVADO
-    const map = L.map("map", {
-      zoomControl: false,
-      doubleClickZoom: false
-    }).setView([-14.235, -51.925], 4);
-    L.control.zoom({ position: "bottomright" }).addTo(map);
+    // Mesmo mapa-múndi satélite do SolarInvest (ArcGIS World_Imagery via MapLibre GL)
+    const cleanSatelliteStyle = {
+      version: 8,
+      sources: {
+        "raster-tiles": {
+          type: "raster",
+          tiles: ["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"],
+          tileSize: 256
+        }
+      },
+      layers: [{ id: "simple-tiles", type: "raster", source: "raster-tiles", minzoom: 0, maxzoom: 20 }]
+    };
 
-    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-      maxZoom: 19,
-      attribution: "© OpenStreetMap"
-    }).addTo(map);
-
-    const clusterGroup = L.markerClusterGroup({
-      showCoverageOnHover: false,
-      maxClusterRadius: 42
+    const map = new maplibregl.Map({
+      container: "map",
+      style: cleanSatelliteStyle,
+      center: [-51.925, -14.235], // Brasil [lng, lat]
+      zoom: 3.5,
+      doubleClickZoom: false // Somente pinça nos dedos ou botões +/-
     });
-    map.addLayer(clusterGroup);
+    map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "bottom-right");
 
     // Toque no mapa para marcar coordenadas manualmente
     map.on("click", (e) => {
       if (!escolhendoLocal) return;
-      definirLocal(e.latlng.lat, e.latlng.lng, "Local marcado no mapa.");
+      definirLocal(e.lngLat.lat, e.lngLat.lng, "Local marcado no mapa.");
       cancelarEscolhaLocal();
       document.getElementById("upload-sheet").classList.add("open");
     });
@@ -602,14 +701,27 @@
     function definirLocal(lat, lng, msg) {
       selectedLatLng = { lat, lng };
       document.getElementById("coordInput").value = `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
-      if (tempMarker) map.removeLayer(tempMarker);
-      tempMarker = L.marker([lat, lng]).addTo(map);
+      if (tempMarker) tempMarker.remove();
+      tempMarker = new maplibregl.Marker({ color: "#0a84ff" }).setLngLat([lng, lat]).addTo(map);
       const st = document.getElementById("gps-status");
       st.textContent = msg;
       st.className = "hint ok";
     }
 
-    // Busca de cidades (Nominatim / OpenStreetMap gratuito)
+    // Toast discreto (upload otimista em segundo plano)
+    let toastTimer = null;
+    function mostrarToast(texto, carregando = true, autoHideMs = 0) {
+      const el = document.getElementById("sync-toast");
+      document.getElementById("sync-text").textContent = texto;
+      document.getElementById("sync-spinner").style.display = carregando ? "block" : "none";
+      el.classList.add("show");
+      clearTimeout(toastTimer);
+      if (autoHideMs > 0) {
+        toastTimer = setTimeout(() => el.classList.remove("show"), autoHideMs);
+      }
+    }
+
+    // Busca de cidades (Nominatim gratuito)
     function aoDigitarCidade(texto) {
       clearTimeout(searchTimer);
       const box = document.getElementById("search-results");
@@ -632,7 +744,7 @@
             const resto = it.display_name.split(",").slice(1, 3).join(", ").replace(/'/g, "");
             return `
               <div class="search-item" onclick="selecionarCidade(${it.lat}, ${it.lon}, '${nomeCurto}')">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#007aff" stroke-width="2.2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0a84ff" stroke-width="2.2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
                 <div><strong>${nomeCurto}</strong><small>${resto}</small></div>
               </div>
             `;
@@ -641,13 +753,13 @@
         } catch {
           box.style.display = "none";
         }
-      }, 350);
+      }, 320);
     }
 
     function selecionarCidade(lat, lng, nome) {
       document.getElementById("search-results").style.display = "none";
       document.getElementById("citySearch").value = nome;
-      map.setView([lat, lng], 13);
+      map.flyTo({ center: [lng, lat], zoom: 13, duration: 900 });
       document.getElementById("upload-title").textContent = "Adicionar Fotos";
       definirLocal(lat, lng, `Cidade selecionada: ${nome}`);
       document.getElementById("tituloInput").value = nome;
@@ -715,10 +827,10 @@
       gpsStatus.className = "hint";
 
       let comGps = 0;
-
       for (const file of files) {
+        const url = URL.createObjectURL(file);
         const img = document.createElement("img");
-        img.src = URL.createObjectURL(file);
+        img.src = url;
         grid.appendChild(img);
 
         let lat = null, lng = null;
@@ -730,26 +842,26 @@
             comGps++;
           }
         } catch {}
-        arquivosSelecionados.push({ file, lat, lng });
+        arquivosSelecionados.push({ file, url, lat, lng });
       }
 
       if (selectedLatLng) {
-        gpsStatus.textContent = `Usando o local selecionado para todas as ${files.length} fotos.`;
+        gpsStatus.textContent = `Usando o local selecionado para as ${files.length} fotos.`;
         gpsStatus.className = "hint ok";
       } else if (comGps === files.length) {
         gpsStatus.textContent = `GPS encontrado automaticamente em todas as ${comGps} fotos.`;
         gpsStatus.className = "hint ok";
       } else if (comGps > 0) {
-        gpsStatus.textContent = `${comGps} de ${files.length} fotos têm GPS. Marque um local para usar nas restantes.`;
+        gpsStatus.textContent = `${comGps} de ${files.length} fotos têm GPS. Marque um local para as restantes.`;
         gpsStatus.className = "hint warn";
       } else {
-        gpsStatus.textContent = "Nenhuma foto tem GPS. Pesquise a cidade no topo ou toque em 'Marcar'.";
+        gpsStatus.textContent = "Sem GPS. Pesquise a cidade no topo ou toque em 'Marcar'.";
         gpsStatus.className = "hint warn";
       }
     }
 
-    // Envia todas as fotos selecionadas uma por uma
-    async function enviarFotos() {
+    // ENVIO OTIMISTA: Fecha na hora, mostra no mapa instantaneamente e sobe em 2º plano
+    function enviarFotosOtimista() {
       if (!arquivosSelecionados.length) return alert("Escolha pelo menos uma foto.");
 
       const algumaSemLocal = arquivosSelecionados.some(item => !(selectedLatLng || (item.lat && item.lng)));
@@ -761,85 +873,91 @@
       const mes = document.getElementById("mesInput").value;
       const ano = document.getElementById("anoInput").value;
       const dataTexto = [mes, ano].filter(Boolean).join(" de ");
-      const status = document.getElementById("upload-status");
-      const btn = document.getElementById("btnSalvar");
+      const localPadrao = selectedLatLng ? { ...selectedLatLng } : null;
 
-      btn.disabled = true;
+      // Copia o lote e adiciona instantaneamente na interface (sem travar a tela)
+      const lote = arquivosSelecionados.map((item, idx) => {
+        const lat = localPadrao ? localPadrao.lat : item.lat;
+        const lng = localPadrao ? localPadrao.lng : item.lng;
+        const tempId = `temp_${Date.now()}_${idx}`;
+        const objLocal = { id: tempId, titulo, periodo: dataTexto, lat, lng, imgUrl: item.url };
+        fotosCarregadas.push(objLocal);
+        return { file: item.file, lat, lng, objLocal };
+      });
+
+      // Limpa o formulário e fecha a gaveta imediatamente
+      if (tempMarker) tempMarker.remove();
+      document.getElementById("fileInput").value = "";
+      document.getElementById("preview-grid").innerHTML = "";
+      document.getElementById("file-label").textContent = "Escolher uma ou várias fotos";
+      document.getElementById("tituloInput").value = "";
+      document.getElementById("mesInput").value = "";
+      document.getElementById("anoInput").value = "";
+      document.getElementById("coordInput").value = "";
+      arquivosSelecionados = [];
+      selectedLatLng = null;
+
+      atualizarMapaELista();
+      fecharTudo();
+
+      // Voa suavemente até o local recém-adicionado
+      const primeiro = lote[0];
+      map.flyTo({ center: [primeiro.lng, primeiro.lat], zoom: Math.max(map.getZoom(), 13), duration: 700 });
+
+      // Envia em segundo plano com pílula discreta
+      uploadEmSegundoPlano(lote, titulo, dataTexto);
+    }
+
+    async function uploadEmSegundoPlano(lote, titulo, dataTexto) {
+      const total = lote.length;
       let enviadas = 0;
-      const total = arquivosSelecionados.length;
+      mostrarToast(`Sincronizando 0/${total} no Drive...`, true);
 
       for (let i = 0; i < total; i++) {
-        const item = arquivosSelecionados[i];
-        const lat = selectedLatLng ? selectedLatLng.lat : item.lat;
-        const lng = selectedLatLng ? selectedLatLng.lng : item.lng;
-
-        status.textContent = `Enviando foto ${i + 1} de ${total}...`;
-        status.className = "hint";
-
+        const item = lote[i];
         const metadata = {
           name: item.file.name,
           parents: [folderId],
           description: titulo,
           appProperties: {
-            lat: lat.toString(),
-            lng: lng.toString(),
+            lat: item.lat.toString(),
+            lng: item.lng.toString(),
             periodo: dataTexto
           }
         };
-
         const form = new FormData();
         form.append("metadata", new Blob([JSON.stringify(metadata)], { type: "application/json" }));
         form.append("file", item.file);
 
         try {
-          const res = await fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart", {
+          const res = await fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id", {
             method: "POST",
             headers: { Authorization: `Bearer ${accessToken}` },
             body: form
           });
-          if (res.ok) enviadas++;
+          if (res.ok) {
+            const created = await res.json();
+            item.objLocal.id = created.id; // Atualiza o ID temporário pelo ID real do Drive
+            enviadas++;
+            mostrarToast(`Sincronizando ${enviadas}/${total}...`, true);
+          }
         } catch {}
       }
 
-      btn.disabled = false;
-
-      if (enviadas > 0) {
-        status.textContent = `${enviadas} de ${total} ${enviadas === 1 ? "foto salva" : "fotos salvas"} com sucesso.`;
-        status.className = "hint ok";
-        if (tempMarker) map.removeLayer(tempMarker);
-        document.getElementById("fileInput").value = "";
-        document.getElementById("preview-grid").innerHTML = "";
-        document.getElementById("file-label").textContent = "Escolher uma ou várias fotos";
-        document.getElementById("tituloInput").value = "";
-        document.getElementById("mesInput").value = "";
-        document.getElementById("anoInput").value = "";
-        document.getElementById("coordInput").value = "";
-        arquivosSelecionados = [];
-        selectedLatLng = null;
-
-        await carregarFotos();
-        setTimeout(() => { fecharGavetas(); status.textContent = ""; }, 700);
+      if (enviadas === total) {
+        mostrarToast(`${enviadas} ${enviadas === 1 ? "foto salva" : "fotos salvas"} ✓`, false, 2400);
       } else {
-        status.textContent = "Erro ao enviar fotos. Verifique sua conexão.";
-        status.className = "hint warn";
+        mostrarToast(`${enviadas} de ${total} salvas`, false, 3000);
       }
     }
 
-    // Agrupa fotos do mesmo lugar/coordenada em Álbuns
+    // Agrupa fotos do mesmo lugar em Álbuns
     function montarAlbuns(fotos) {
       const mapa = new Map();
       for (const f of fotos) {
-        // Agrupa por coordenadas arredondadas (~100m) ou mesmo título na mesma região
         const key = `${f.titulo.toLowerCase().trim()}_${f.lat.toFixed(3)}_${f.lng.toFixed(3)}`;
         if (!mapa.has(key)) {
-          mapa.set(key, {
-            key,
-            titulo: f.titulo,
-            periodo: f.periodo || "",
-            lat: f.lat,
-            lng: f.lng,
-            fotos: []
-          });
+          mapa.set(key, { key, titulo: f.titulo, periodo: f.periodo || "", lat: f.lat, lng: f.lng, fotos: [] });
         }
         const alb = mapa.get(key);
         alb.fotos.push(f);
@@ -848,11 +966,39 @@
       return Array.from(mapa.values());
     }
 
-    // Carrega fotos da pasta compartilhada e monta os pinos agrupados
+    function atualizarMapaELista() {
+      mapMarkers.forEach(m => m.remove());
+      mapMarkers = [];
+      albuns = montarAlbuns(fotosCarregadas);
+
+      for (const alb of albuns) {
+        const capa = alb.fotos[0].imgUrl;
+        const qtd = alb.fotos.length;
+        const badgeHtml = qtd > 1 ? `<div class="pin-badge">${qtd}</div>` : "";
+
+        const el = document.createElement("div");
+        el.className = "pin-wrap";
+        el.innerHTML = `<div class="photo-pin" style="background-image:url('${capa}')"></div>${badgeHtml}`;
+        el.addEventListener("click", (e) => {
+          e.stopPropagation();
+          abrirAlbum(alb);
+        });
+
+        const marker = new maplibregl.Marker({ element: el })
+          .setLngLat([alb.lng, alb.lat])
+          .addTo(map);
+        mapMarkers.push(marker);
+      }
+
+      document.getElementById("stats-badge").textContent = fotosCarregadas.length;
+      document.getElementById("list-count").textContent =
+        `${albuns.length} ${albuns.length === 1 ? "lugar" : "lugares"} • ${fotosCarregadas.length} ${fotosCarregadas.length === 1 ? "foto" : "fotos"}`;
+      renderizarLista();
+    }
+
+    // Carrega fotos existentes da pasta compartilhada
     async function carregarFotos() {
-      clusterGroup.clearLayers();
       fotosCarregadas = [];
-      albuns = [];
       document.getElementById("stats-badge").textContent = "...";
 
       const q = `'${folderId}' in parents and trashed=false`;
@@ -878,36 +1024,13 @@
         fotosCarregadas.push({ id: file.id, titulo, periodo, lat, lng, imgUrl });
       }
 
-      albuns = montarAlbuns(fotosCarregadas);
-
-      for (const alb of albuns) {
-        const capa = alb.fotos[0].imgUrl;
-        const qtd = alb.fotos.length;
-        const badgeHtml = qtd > 1 ? `<div class="pin-badge">${qtd}</div>` : "";
-
-        const icon = L.divIcon({
-          className: "",
-          html: `<div class="pin-wrap"><div class="photo-pin" style="background-image:url('${capa}')"></div>${badgeHtml}</div>`,
-          iconSize: [46, 46],
-          iconAnchor: [23, 23]
-        });
-
-        const marker = L.marker([alb.lat, alb.lng], { icon });
-        marker.on("click", () => abrirAlbum(alb));
-        clusterGroup.addLayer(marker);
-      }
-
-      document.getElementById("stats-badge").textContent = fotosCarregadas.length;
-      document.getElementById("list-count").textContent =
-        `${albuns.length} ${albuns.length === 1 ? "lugar" : "lugares"} • ${fotosCarregadas.length} ${fotosCarregadas.length === 1 ? "foto" : "fotos"}`;
-
-      if (fotosCarregadas.length > 0 && !albumAtual) ajustarZoomTotal();
-      renderizarLista();
+      atualizarMapaELista();
+      if (fotosCarregadas.length > 0) ajustarZoomTotal();
     }
 
-    // Abre o álbum de um lugar (para ver todas as fotos e adicionar mais)
+    // Pop-up fluido do álbum
     function abrirAlbum(alb) {
-      fecharGavetas();
+      fecharTudo();
       albumAtual = alb;
       document.getElementById("album-title").textContent = alb.titulo;
       const qtdTxt = `${alb.fotos.length} ${alb.fotos.length === 1 ? "foto" : "fotos"}`;
@@ -921,19 +1044,34 @@
         </div>
       `).join("");
 
-      document.getElementById("album-sheet").classList.add("open");
+      document.getElementById("more-menu").classList.remove("open");
+      document.getElementById("album-backdrop").classList.add("open");
     }
 
-    // Botão "+ Adicionar mais" dentro de um lugar existente
+    function fecharAlbum() {
+      document.getElementById("album-backdrop").classList.remove("open");
+      document.getElementById("more-menu").classList.remove("open");
+    }
+
+    function toggleMenuOpcoes(e) {
+      e.stopPropagation();
+      document.getElementById("more-menu").classList.toggle("open");
+    }
+
+    function fecharMenuOpcoes(e) {
+      if (!e.target.closest("#btn-more-options") && !e.target.closest("#more-menu")) {
+        document.getElementById("more-menu").classList.remove("open");
+      }
+    }
+
     function adicionarMaisNoAlbumAtual() {
       if (!albumAtual) return;
       const alb = albumAtual;
-      fecharGavetas();
+      fecharTudo();
       document.getElementById("upload-title").textContent = `Mais fotos em ${alb.titulo}`;
       document.getElementById("tituloInput").value = alb.titulo;
-      definirLocal(alb.lat, alb.lng, `Adicionando no mesmo local de "${alb.titulo}".`);
+      definirLocal(alb.lat, alb.lng, `Adicionando em "${alb.titulo}".`);
 
-      // Se o álbum já tem mês/ano, pré-seleciona
       if (alb.periodo) {
         const partes = alb.periodo.split(" de ");
         if (partes.length === 2) {
@@ -945,11 +1083,10 @@
           document.getElementById("mesInput").value = alb.periodo;
         }
       }
-
       document.getElementById("upload-sheet").classList.add("open");
     }
 
-    // Tela cheia (Lightbox) com navegação entre as fotos do álbum
+    // Tela cheia (Lightbox)
     function abrirLightbox(index) {
       if (!albumAtual || !albumAtual.fotos.length) return;
       lbIndex = index;
@@ -983,52 +1120,58 @@
       const f = albumAtual.fotos[lbIndex];
       if (!confirm("Remover esta foto do mapa e enviar para a lixeira do Drive?")) return;
 
-      await fetch(`https://www.googleapis.com/drive/v3/files/${f.id}`, {
-        method: "PATCH",
-        headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ trashed: true })
-      });
-
       const chaveAnterior = albumAtual.key;
+      fotosCarregadas = fotosCarregadas.filter(item => item.id !== f.id);
       fecharTelaCheia();
-      await carregarFotos();
+      atualizarMapaELista();
 
       const atualizado = albuns.find(a => a.key === chaveAnterior);
-      if (atualizado) {
-        abrirAlbum(atualizado);
-      } else {
-        albumAtual = null;
-        fecharGavetas();
+      if (atualizado) abrirAlbum(atualizado);
+      else fecharAlbum();
+
+      if (!String(f.id).startsWith("temp_")) {
+        fetch(`https://www.googleapis.com/drive/v3/files/${f.id}`, {
+          method: "PATCH",
+          headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
+          body: JSON.stringify({ trashed: true })
+        }).catch(() => {});
       }
     }
 
     function ajustarZoomTotal() {
       if (albuns.length === 0) return;
-      map.fitBounds(clusterGroup.getBounds(), { padding: [60, 60], maxZoom: 14 });
+      if (albuns.length === 1) {
+        map.flyTo({ center: [albuns[0].lng, albuns[0].lat], zoom: 13 });
+        return;
+      }
+      const bounds = new maplibregl.LngLatBounds();
+      albuns.forEach(a => bounds.extend([a.lng, a.lat]));
+      map.fitBounds(bounds, { padding: 70, maxZoom: 14 });
     }
 
     function abrirUpload() {
-      fecharGavetas();
+      fecharTudo();
       document.getElementById("upload-title").textContent = "Adicionar Fotos";
       document.getElementById("upload-sheet").classList.add("open");
     }
 
     function abrirLista() {
-      fecharGavetas();
+      fecharTudo();
       renderizarLista();
       document.getElementById("list-sheet").classList.add("open");
       document.getElementById("nav-mapa").classList.remove("active");
       document.getElementById("nav-lugares").classList.add("active");
     }
 
-    function fecharGavetas() {
+    function fecharTudo() {
       document.querySelectorAll(".sheet-backdrop").forEach(el => el.classList.remove("open"));
+      fecharAlbum();
       document.getElementById("nav-lugares").classList.remove("active");
       document.getElementById("nav-mapa").classList.add("active");
     }
 
     function ativarEscolhaNoMapa() {
-      fecharGavetas();
+      fecharTudo();
       escolhendoLocal = true;
       document.getElementById("pick-banner").style.display = "flex";
     }
@@ -1054,7 +1197,7 @@
             <strong>${alb.titulo}</strong>
             <small>${alb.fotos.length} ${alb.fotos.length === 1 ? "foto" : "fotos"}${alb.periodo ? " • " + alb.periodo : ""}</small>
           </div>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#c7c7cc" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
         </div>
       `).join("");
     }
@@ -1062,7 +1205,7 @@
     function irParaAlbum(idx) {
       const alb = albuns[idx];
       if (!alb) return;
-      map.setView([alb.lat, alb.lng], 14);
+      map.flyTo({ center: [alb.lng, alb.lat], zoom: 14, duration: 800 });
       abrirAlbum(alb);
     }
   </script>
