@@ -12,12 +12,13 @@
   <link href="https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.css" rel="stylesheet" />
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="https://cdn.jsdelivr.net/npm/exifr/dist/lite.umd.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js"></script>
 
   <style>
     :root {
       --bg: #020617;
       --glass: rgba(15, 23, 42, 0.78);
-      --glass-strong: rgba(15, 23, 42, 0.94);
+      --glass-strong: rgba(15, 23, 42, 0.95);
       --border: rgba(255, 255, 255, 0.16);
       --shadow: 0 18px 44px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.14);
       --blur: blur(22px) saturate(160%);
@@ -84,7 +85,7 @@
     .login-card {
       width: 100%; max-width: 340px; padding: 36px 26px;
       border-radius: 32px;
-      background: rgba(15, 23, 42, 0.85);
+      background: rgba(15, 23, 42, 0.88);
       border: 1px solid var(--border);
       box-shadow: 0 28px 70px rgba(0, 0, 0, 0.55);
       text-align: center;
@@ -107,12 +108,14 @@
       display: inline-flex; align-items: center; justify-content: center; gap: 8px;
     }
     .btn-primary:active { transform: scale(0.97); }
+    .btn-primary:disabled { opacity: 0.55; cursor: not-allowed; }
 
     .btn-soft {
       border: 1px solid var(--border); background: rgba(255,255,255,0.1);
       color: #fff; padding: 10px 14px; border-radius: 12px;
       font-size: 13px; font-weight: 600; cursor: pointer;
       display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      text-decoration: none;
     }
     .btn-warn {
       border: 1px solid rgba(255, 214, 10, 0.45); background: rgba(255, 214, 10, 0.18);
@@ -127,7 +130,7 @@
 
     #sync-toast {
       position: fixed;
-      top: calc(122px + var(--safe-top));
+      top: calc(126px + var(--safe-top));
       left: 50%; transform: translateX(-50%);
       z-index: 6000;
       background: var(--glass-strong);
@@ -136,6 +139,7 @@
       font-size: 12px; font-weight: 600;
       display: none; align-items: center; gap: 8px;
       box-shadow: var(--shadow); white-space: nowrap;
+      max-width: 92vw; overflow: hidden; text-overflow: ellipsis;
     }
     #sync-toast.show { display: flex; }
 
@@ -186,6 +190,7 @@
     .chip.mem-chip { color: var(--yellow); border-color: rgba(255,214,10,0.35); }
     .chip.retro-chip { background: linear-gradient(135deg, #0a84ff, #5e5ce6); border-color: transparent; color: #fff; }
     .chip.fav-chip { color: #ff8aa1; border-color: rgba(255,55,95,0.35); }
+    .chip.unplaced-chip { color: #4ade80; border-color: rgba(74,222,128,0.4); display: none; }
 
     #search-results {
       background: var(--glass-strong);
@@ -230,9 +235,9 @@
 
     #pick-banner {
       position: fixed;
-      top: calc(116px + var(--safe-top)); left: 14px; right: 14px;
+      top: calc(122px + var(--safe-top)); left: 14px; right: 14px;
       max-width: 420px; margin: 0 auto; z-index: 1300;
-      background: rgba(10, 132, 255, 0.94); color: #fff;
+      background: rgba(10, 132, 255, 0.95); color: #fff;
       padding: 10px 12px 10px 16px; border-radius: 999px;
       font-size: 13px; font-weight: 600;
       display: none; justify-content: space-between; align-items: center;
@@ -252,7 +257,7 @@
     #album-backdrop.open { opacity: 1; pointer-events: auto; }
     .album-popup {
       width: 100%; max-width: 440px; max-height: 82vh;
-      background: rgba(15, 23, 42, 0.94);
+      background: rgba(15, 23, 42, 0.96);
       border: 1px solid rgba(255, 255, 255, 0.18);
       border-radius: 26px; padding: 16px;
       display: flex; flex-direction: column; gap: 12px;
@@ -275,7 +280,7 @@
 
     .more-menu {
       position: absolute; top: 42px; right: 0; z-index: 20;
-      min-width: 210px;
+      min-width: 220px;
       background: rgba(30, 41, 59, 0.98);
       border: 1px solid rgba(255, 255, 255, 0.2);
       border-radius: 16px; padding: 6px;
@@ -328,7 +333,7 @@
     }
     .tile-vid {
       position: absolute; bottom: 4px; right: 4px; z-index: 2;
-      background: rgba(2, 6, 23, 0.78); color: #fff;
+      background: rgba(2, 6, 23, 0.82); color: #fff;
       font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 999px;
       border: 1px solid rgba(255,255,255,0.2);
     }
@@ -341,7 +346,7 @@
     .sheet-backdrop.open { display: flex; }
     .sheet {
       width: 100%; max-width: 520px; max-height: 86vh; overflow-y: auto;
-      background: rgba(15, 23, 42, 0.97);
+      background: rgba(15, 23, 42, 0.98);
       border-top: 1px solid rgba(255, 255, 255, 0.16);
       border-radius: 28px 28px 0 0;
       padding: 10px 18px calc(26px + var(--safe-bottom));
@@ -440,9 +445,9 @@
       background: rgba(255,255,255,0.14); color: #e2e8f0;
     }
     .lb-img-wrap {
-      flex: 1; display: flex; align-items: center; justify-content: center;
+      flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
       position: relative; min-height: 0; padding: 10px 0; overflow: hidden;
-      user-select: none; -webkit-user-select: none;
+      user-select: none; -webkit-user-select: none; gap: 10px;
     }
     #lightbox-img {
       max-width: 100%; max-height: 100%; object-fit: contain;
@@ -450,8 +455,12 @@
     }
     #lightbox-video {
       display: none;
-      max-width: 100%; max-height: 100%; width: 100%; border-radius: 12px;
+      max-width: 100%; max-height: 85%; width: 100%; border-radius: 12px;
       background: #000;
+    }
+    #video-fallback {
+      display: none; text-align: center; padding: 16px; max-width: 340px;
+      background: rgba(15, 23, 42, 0.9); border: 1px solid var(--border); border-radius: 16px;
     }
     .lb-nav {
       position: absolute; top: 50%; transform: translateY(-50%);
@@ -532,7 +541,7 @@
         </svg>
       </div>
       <h1>Nossas Viagens</h1>
-      <p>Nosso mapa privado de fotos e vídeos conectado ao Google Drive. Tudo na nuvem, sem pesar seu celular.</p>
+      <p>Nosso mapa privado de fotos e vídeos conectado ao Google Drive.</p>
       <button class="btn-primary" onclick="fazerLogin(false)">Entrar com Google</button>
       <p id="login-status" style="font-size:12px; opacity:0.85;"></p>
     </div>
@@ -553,6 +562,7 @@
       <button class="chip mem-chip" onclick="relembrarFoto()">✨ Relembrar</button>
       <button class="chip fav-chip" onclick="abrirFavoritas()">❤️ Favoritas</button>
       <button class="chip retro-chip" onclick="abrirRetrospectiva()">🚗 Retrospectiva</button>
+      <button class="chip unplaced-chip" id="btn-unplaced" onclick="abrirSemLocal()">📍 Sem local (<span id="unplaced-count">0</span>)</button>
     </div>
     <div id="search-results"></div>
   </div>
@@ -615,9 +625,9 @@
       </div>
 
       <label class="file-drop" for="fileInput">
-        <span id="file-label">Toque aqui para escolher fotos ou vídeos</span>
+        <span id="file-label">Toque para escolher fotos, .HEIC ou vídeos (.MOV/.MP4)</span>
       </label>
-      <input type="file" id="fileInput" accept="image/*,video/*" multiple style="display:none;" onchange="aoSelecionarFotos(event)" />
+      <input type="file" id="fileInput" accept="image/*,video/*,.heic,.heif,.mov" multiple style="display:none;" onchange="aoSelecionarFotos(event)" />
       <div id="preview-grid"></div>
       <div id="gps-status" class="hint">Pesquise uma cidade no topo ou toque em "Marcar".</div>
 
@@ -648,7 +658,40 @@
         </div>
       </div>
 
-      <button class="btn-primary" onclick="enviarFotosOtimista()">Salvar no Mapa</button>
+      <button class="btn-primary" id="btn-save-upload" onclick="enviarFotosOtimista()">Salvar no Mapa</button>
+    </div>
+  </div>
+
+  <!-- Gaveta de itens que vieram direto do Google Drive sem local -->
+  <div class="sheet-backdrop" id="unplaced-sheet" onclick="if(event.target===this) fecharTudo()">
+    <div class="sheet">
+      <div class="handle"></div>
+      <div class="sheet-header">
+        <h2>Itens do Drive sem local</h2>
+        <button class="icon-circle-btn" onclick="fecharTudo()">×</button>
+      </div>
+      <p class="hint">Esses arquivos estão na pasta <strong>MapaFotosPrivado</strong> no Google Drive mas ainda não têm local no mapa. Defina o local abaixo para fixá-los:</p>
+      <div id="unplaced-preview" class="album-grid" style="max-height:170px;"></div>
+      <div class="ios-group">
+        <input type="text" class="ios-input" id="unplacedTitulo" placeholder="Nome da viagem ou lugar (ex: Caldas Novas)" />
+        <div class="row-2">
+          <select class="ios-select" id="unplacedMes">
+            <option value="">Mês (opcional)</option>
+            <option value="Janeiro">Janeiro</option><option value="Fevereiro">Fevereiro</option>
+            <option value="Março">Março</option><option value="Abril">Abril</option>
+            <option value="Maio">Maio</option><option value="Junho">Junho</option>
+            <option value="Julho">Julho</option><option value="Agosto">Agosto</option>
+            <option value="Setembro">Setembro</option><option value="Outubro">Outubro</option>
+            <option value="Novembro">Novembro</option><option value="Dezembro">Dezembro</option>
+          </select>
+          <select class="ios-select" id="unplacedAno"></select>
+        </div>
+        <div style="display:flex; gap:8px;">
+          <input type="text" class="ios-input" id="unplacedCoord" placeholder="Use a busca de cidade no topo ou toque no mapa" readonly style="flex:1;" />
+          <button type="button" class="btn-soft" onclick="marcarUnplacedNoMapa()">Marcar</button>
+        </div>
+      </div>
+      <button class="btn-primary" onclick="salvarLocalUnplaced()">Vincular ao Mapa</button>
     </div>
   </div>
 
@@ -691,6 +734,10 @@
       <button class="lb-nav lb-prev" id="lb-prev" onclick="navegarLightbox(-1)">‹</button>
       <img id="lightbox-img" src="" alt="" draggable="false" />
       <video id="lightbox-video" controls playsinline preload="metadata"></video>
+      <div id="video-fallback">
+        <p style="font-size:14px; margin-bottom:10px;">Este navegador não conseguiu reproduzir o formato/codec deste vídeo diretamente.</p>
+        <a id="video-drive-link" href="#" target="_blank" class="btn-soft">Abrir no Google Drive</a>
+      </div>
       <button class="lb-nav lb-next" id="lb-next" onclick="navegarLightbox(1)">›</button>
     </div>
     <div class="lb-bottom">
@@ -766,7 +813,7 @@
     const SCOPES = "https://www.googleapis.com/auth/drive";
     const FOLDER_NAME = "MapaFotosPrivado";
 
-    const CACHE_KEY = "viagem_map_cache_v4";
+    const CACHE_KEY = "viagem_map_cache_v5";
     const COVERS_KEY = "viagem_album_covers_v1";
     const TOKEN_KEY = "viagem_google_token";
     const TOKEN_EXP_KEY = "viagem_google_token_exp";
@@ -777,6 +824,7 @@
     let tokenClient = null;
 
     let fotosCarregadas = [];
+    let itensSemLocal = [];
     let albuns = [];
     let albumAtual = null;
     let listaLightbox = [];
@@ -785,11 +833,12 @@
 
     let mapMarkers = [];
     let selectedLatLng = null;
-    let escolhendoLocal = false;
+    let modoEscolhaMapa = null; // null | "upload" | "unplaced"
     let tempMarker = null;
     let searchTimer = null;
     let arquivosSelecionados = [];
     let capasPersonalizadas = {};
+    let enviandoFila = false;
 
     try { capasPersonalizadas = JSON.parse(localStorage.getItem(COVERS_KEY) || "{}"); } catch {}
 
@@ -797,13 +846,19 @@
     document.addEventListener("gesturechange", (e) => e.preventDefault(), { passive: false });
 
     (function preencherAnos() {
-      const sel = document.getElementById("anoInput");
+      const sels = [document.getElementById("anoInput"), document.getElementById("unplacedAno")];
       const atual = new Date().getFullYear();
-      for (let y = atual; y >= 2000; y--) {
-        const opt = document.createElement("option");
-        opt.value = y; opt.textContent = y;
-        sel.appendChild(opt);
-      }
+      sels.forEach(sel => {
+        if (!sel) return;
+        const def = document.createElement("option");
+        def.value = ""; def.textContent = "Ano (opcional)";
+        sel.appendChild(def);
+        for (let y = atual; y >= 2000; y--) {
+          const opt = document.createElement("option");
+          opt.value = y; opt.textContent = y;
+          sel.appendChild(opt);
+        }
+      });
     })();
 
     const cleanSatelliteStyle = {
@@ -828,10 +883,15 @@
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "bottom-right");
 
     map.on("click", (e) => {
-      if (!escolhendoLocal) return;
-      definirLocal(e.lngLat.lat, e.lngLat.lng, "Local marcado no mapa.");
+      if (!modoEscolhaMapa) return;
+      const modo = modoEscolhaMapa;
       cancelarEscolhaLocal();
-      document.getElementById("upload-sheet").classList.add("open");
+      definirLocal(e.lngLat.lat, e.lngLat.lng, "Local marcado no mapa.", modo);
+      if (modo === "upload") document.getElementById("upload-sheet").classList.add("open");
+      if (modo === "unplaced") {
+        renderizarUnplaced();
+        document.getElementById("unplaced-sheet").classList.add("open");
+      }
     });
 
     function ehVideo(item) {
@@ -839,6 +899,12 @@
       if (item.tipo === "video") return true;
       if (item.mimeType && item.mimeType.startsWith("video/")) return true;
       return /\.(mp4|mov|m4v|webm|3gp|avi)$/i.test(item.nome || "");
+    }
+
+    function ehHeic(file) {
+      if (!file) return false;
+      const t = (file.type || "").toLowerCase();
+      return t.includes("heic") || t.includes("heif") || /\.(heic|heif)$/i.test(file.name || "");
     }
 
     function obterPerfilRede() {
@@ -870,13 +936,17 @@
       if (ms > 0) toastTimer = setTimeout(() => el.classList.remove("show"), ms);
     }
 
-    function definirLocal(lat, lng, msg) {
+    function definirLocal(lat, lng, msg, modo = "upload") {
       selectedLatLng = { lat, lng };
-      document.getElementById("coordInput").value = `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+      const coordStr = `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+      document.getElementById("coordInput").value = coordStr;
+      document.getElementById("unplacedCoord").value = coordStr;
       if (tempMarker) tempMarker.remove();
       tempMarker = new maplibregl.Marker({ color: "#0a84ff" }).setLngLat([lng, lat]).addTo(map);
-      const st = document.getElementById("gps-status");
-      st.textContent = msg; st.className = "hint ok";
+      if (modo === "upload") {
+        const st = document.getElementById("gps-status");
+        st.textContent = msg; st.className = "hint ok";
+      }
     }
 
     function salvarCacheLeve() {
@@ -1014,7 +1084,7 @@
       if (!folderId || !accessToken) return;
       const q = `'${folderId}' in parents and trashed=false`;
       const res = await fetch(
-        `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(q)}&fields=files(id,name,mimeType,description,appProperties,thumbnailLink)&pageSize=200`,
+        `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(q)}&fields=files(id,name,mimeType,description,appProperties,thumbnailLink)&pageSize=250`,
         { headers: { Authorization: `Bearer ${accessToken}` } }
       );
       if (res.status === 401) {
@@ -1022,28 +1092,124 @@
         return;
       }
       const data = await res.json();
-      const files = (data.files || []).filter(f => f.appProperties?.lat && f.appProperties?.lng);
+      const allFiles = (data.files || []).filter(f => {
+        const mt = (f.mimeType || "").toLowerCase();
+        return mt.startsWith("image/") || mt.startsWith("video/") || /\.(jpg|jpeg|png|webp|gif|heic|heif|mp4|mov|m4v|webm|3gp|avi)$/i.test(f.name || "");
+      });
 
-      fotosCarregadas = files.map(file => {
+      const comLocal = [];
+      const semLocal = [];
+
+      for (const file of allFiles) {
         const isVid = file.appProperties?.tipo === "video" || (file.mimeType || "").startsWith("video/") || /\.(mp4|mov|m4v|webm|3gp|avi)$/i.test(file.name || "");
-        return {
+        const item = {
           id: file.id,
           nome: file.name || "",
           mimeType: file.mimeType || "",
           tipo: isVid ? "video" : "image",
           titulo: file.description || file.name,
-          periodo: file.appProperties.periodo || "",
-          favorito: file.appProperties.favorito === "1",
-          lat: parseFloat(file.appProperties.lat),
-          lng: parseFloat(file.appProperties.lng),
+          periodo: file.appProperties?.periodo || "",
+          favorito: file.appProperties?.favorito === "1",
+          lat: file.appProperties?.lat ? parseFloat(file.appProperties.lat) : null,
+          lng: file.appProperties?.lng ? parseFloat(file.appProperties.lng) : null,
           baseThumb: file.thumbnailLink || "",
           localUrl: null,
           fullUrl: null
         };
-      });
+        if (typeof item.lat === "number" && !Number.isNaN(item.lat) && typeof item.lng === "number" && !Number.isNaN(item.lng)) {
+          comLocal.push(item);
+        } else {
+          semLocal.push(item);
+        }
+      }
+
+      fotosCarregadas = comLocal;
+      itensSemLocal = semLocal;
 
       salvarCacheLeve();
       atualizarMapaELista();
+      atualizarBotaoSemLocal();
+    }
+
+    function atualizarBotaoSemLocal() {
+      const btn = document.getElementById("btn-unplaced");
+      const cnt = document.getElementById("unplaced-count");
+      if (itensSemLocal.length > 0) {
+        cnt.textContent = itensSemLocal.length;
+        btn.style.display = "inline-flex";
+      } else {
+        btn.style.display = "none";
+      }
+    }
+
+    function abrirSemLocal() {
+      fecharTudo();
+      renderizarUnplaced();
+      document.getElementById("unplaced-sheet").classList.add("open");
+    }
+
+    function renderizarUnplaced() {
+      const perfil = obterPerfilRede();
+      document.getElementById("unplaced-preview").innerHTML = itensSemLocal.map(f => `
+        <div class="album-tile">
+          <img src="${urlThumb(f, perfil.thumbSize)}" loading="lazy" alt="" />
+          ${ehVideo(f) ? `<span class="tile-vid">▶ VÍDEO</span>` : ""}
+        </div>
+      `).join("");
+    }
+
+    function marcarUnplacedNoMapa() {
+      fecharTudo();
+      modoEscolhaMapa = "unplaced";
+      document.getElementById("pick-banner").style.display = "flex";
+    }
+
+    async function salvarLocalUnplaced() {
+      if (!selectedLatLng) return alert("Toque em 'Marcar' no mapa ou pesquise uma cidade primeiro.");
+      if (!tokenValido()) { fazerLogin(false); return; }
+
+      const titulo = document.getElementById("unplacedTitulo").value.trim() || "Viagem";
+      const mes = document.getElementById("unplacedMes").value;
+      const ano = document.getElementById("unplacedAno").value;
+      const periodo = [mes, ano].filter(Boolean).join(" de ");
+      const { lat, lng } = selectedLatLng;
+
+      const pendentes = [...itensSemLocal];
+      mostrarToast(`Vinculando ${pendentes.length} itens...`);
+
+      for (const item of pendentes) {
+        try {
+          await fetch(`https://www.googleapis.com/drive/v3/files/${item.id}`, {
+            method: "PATCH",
+            headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
+            body: JSON.stringify({
+              description: titulo,
+              appProperties: {
+                lat: lat.toString(),
+                lng: lng.toString(),
+                periodo,
+                favorito: item.favorito ? "1" : "0",
+                tipo: item.tipo
+              }
+            })
+          });
+          item.titulo = titulo;
+          item.periodo = periodo;
+          item.lat = lat;
+          item.lng = lng;
+          fotosCarregadas.push(item);
+        } catch {}
+      }
+
+      itensSemLocal = [];
+      selectedLatLng = null;
+      if (tempMarker) tempMarker.remove();
+      salvarCacheLeve();
+      atualizarBotaoSemLocal();
+      atualizarMapaELista();
+      fecharTudo();
+      map.flyTo({ center: [lng, lat], zoom: 13, duration: 750 });
+      mostrarToast("Itens adicionados ao mapa ✓", 2200);
     }
 
     function urlThumb(f, size) {
@@ -1143,26 +1309,79 @@
       document.getElementById("search-results").style.display = "none";
       document.getElementById("citySearch").value = nome;
       map.flyTo({ center: [lng, lat], zoom: 13, duration: 800 });
-      document.getElementById("upload-title").textContent = "Adicionar Fotos e Vídeos";
-      definirLocal(lat, lng, `Cidade selecionada: ${nome}`);
-      document.getElementById("tituloInput").value = nome;
-      abrirUpload();
+      definirLocal(lat, lng, `Cidade selecionada: ${nome}`, "upload");
+      if (!document.getElementById("tituloInput").value) {
+        document.getElementById("tituloInput").value = nome;
+      }
+      if (!document.getElementById("unplacedTitulo").value) {
+        document.getElementById("unplacedTitulo").value = nome;
+      }
+      if (itensSemLocal.length > 0 && !document.getElementById("upload-sheet").classList.contains("open")) {
+        abrirSemLocal();
+      } else {
+        document.getElementById("upload-title").textContent = "Adicionar Fotos e Vídeos";
+        abrirUpload();
+      }
+    }
+
+    async function prepararArquivoParaEnvio(rawFile) {
+      let file = rawFile;
+      let isVid = file.type.startsWith("video/") || /\.(mp4|mov|m4v|webm|3gp|avi)$/i.test(file.name);
+
+      if (!isVid && ehHeic(file) && typeof window.heic2any === "function") {
+        try {
+          const converted = await heic2any({ blob: file, toType: "image/jpeg", quality: 0.85 });
+          const blob = Array.isArray(converted) ? converted[0] : converted;
+          const novoNome = file.name.replace(/\.(heic|heif)$/i, ".jpg");
+          file = new File([blob], novoNome, { type: "image/jpeg" });
+        } catch {}
+      }
+
+      // Comprime fotos muito pesadas para manter envio fluido no celular
+      if (!isVid && file.type.startsWith("image/") && file.size > 1.8 * 1024 * 1024) {
+        try {
+          const bitmap = await createImageBitmap(file);
+          const maxDim = 1920;
+          let { width, height } = bitmap;
+          if (width > maxDim || height > maxDim) {
+            if (width > height) {
+              height = Math.round((height * maxDim) / width);
+              width = maxDim;
+            } else {
+              width = Math.round((width * maxDim) / height);
+              height = maxDim;
+            }
+          }
+          const canvas = document.createElement("canvas");
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(bitmap, 0, 0, width, height);
+          bitmap.close();
+          const jpegBlob = await new Promise(res => canvas.toBlob(res, "image/jpeg", 0.84));
+          if (jpegBlob && jpegBlob.size < file.size) {
+            file = new File([jpegBlob], file.name.replace(/\.[^.]+$/, ".jpg"), { type: "image/jpeg" });
+          }
+        } catch {}
+      }
+
+      return { file, url: URL.createObjectURL(file), isVid };
     }
 
     async function aoSelecionarFotos(event) {
       const files = Array.from(event.target.files || []);
       if (!files.length) return;
 
-      arquivosSelecionados = files.map(file => {
-        const isVid = file.type.startsWith("video/") || /\.(mp4|mov|m4v|webm|3gp|avi)$/i.test(file.name);
-        return {
-          file,
-          url: URL.createObjectURL(file),
-          isVid,
-          lat: null,
-          lng: null
-        };
-      });
+      const gpsStatus = document.getElementById("gps-status");
+      gpsStatus.textContent = `Preparando ${files.length} ${files.length === 1 ? "item" : "itens"}...`;
+      gpsStatus.className = "hint";
+
+      const preparados = [];
+      for (const f of files) {
+        const prep = await prepararArquivoParaEnvio(f);
+        preparados.push({ ...prep, lat: null, lng: null });
+      }
+      arquivosSelecionados = preparados;
 
       document.getElementById("preview-grid").innerHTML = arquivosSelecionados.slice(0, 8)
         .map(item => item.isVid
@@ -1173,7 +1392,6 @@
       document.getElementById("file-label").textContent =
         files.length === 1 ? "1 item pronto (toque para trocar)" : `${files.length} itens prontos (toque para trocar)`;
 
-      const gpsStatus = document.getElementById("gps-status");
       if (selectedLatLng) {
         gpsStatus.textContent = `Pronto! Usando o local escolhido para os ${files.length} itens.`;
         gpsStatus.className = "hint ok";
@@ -1200,7 +1418,8 @@
       gpsStatus.className = "hint warn";
     }
 
-    function enviarFotosOtimista() {
+    async function enviarFotosOtimista() {
+      if (enviandoFila) return;
       if (!tokenValido()) { fazerLogin(false); return; }
       if (!arquivosSelecionados.length) return alert("Escolha pelo menos uma foto ou vídeo primeiro.");
 
@@ -1235,17 +1454,23 @@
       if (tempMarker) tempMarker.remove();
       document.getElementById("fileInput").value = "";
       document.getElementById("preview-grid").innerHTML = "";
-      document.getElementById("file-label").textContent = "Toque aqui para escolher fotos ou vídeos";
+      document.getElementById("file-label").textContent = "Toque para escolher fotos, .HEIC ou vídeos (.MOV/.MP4)";
       arquivosSelecionados = [];
       selectedLatLng = null;
 
       atualizarMapaELista();
       fecharTudo();
       map.flyTo({ center: [localPadrao.lng, localPadrao.lat], zoom: Math.max(map.getZoom(), 13), duration: 700 });
-      uploadEmSegundoPlano(lote, titulo, periodo);
+      await uploadEmFilaSegura(lote, titulo, periodo);
     }
 
-    async function uploadEmSegundoPlano(lote, titulo, periodo) {
+    async function uploadEmFilaSegura(lote, titulo, periodo) {
+      enviandoFila = true;
+      const btnSave = document.getElementById("btn-save-upload");
+      if (btnSave) btnSave.disabled = true;
+
+      if (!folderId && accessToken) await prepararPasta();
+
       const total = lote.length;
       let enviadas = 0;
       mostrarToast(`Enviando 0/${total}...`);
@@ -1284,9 +1509,11 @@
         } catch {}
       }
 
+      enviandoFila = false;
+      if (btnSave) btnSave.disabled = false;
       salvarCacheLeve();
       atualizarMapaELista();
-      mostrarToast(`${enviadas}/${total} salvos no Drive ✓`, 2400);
+      mostrarToast(`${enviadas}/${total} salvos no Drive ✓`, 2500);
     }
 
     function abrirAlbum(alb) {
@@ -1334,7 +1561,7 @@
       fecharTudo();
       document.getElementById("upload-title").textContent = `Mais mídia em ${alb.titulo}`;
       document.getElementById("tituloInput").value = alb.titulo;
-      definirLocal(alb.lat, alb.lng, `Adicionando em "${alb.titulo}".`);
+      definirLocal(alb.lat, alb.lng, `Adicionando em "${alb.titulo}".`, "upload");
       document.getElementById("upload-sheet").classList.add("open");
     }
 
@@ -1377,12 +1604,20 @@
 
     const lbImg = document.getElementById("lightbox-img");
     const lbVid = document.getElementById("lightbox-video");
+    const vidFallback = document.getElementById("video-fallback");
     const lbSwipeArea = document.getElementById("lb-swipe-area");
     let touchStartX = 0, touchCurrentX = 0, isSwiping = false;
 
+    lbVid.addEventListener("error", () => {
+      if (lbVid.getAttribute("src")) {
+        lbVid.style.display = "none";
+        vidFallback.style.display = "block";
+      }
+    });
+
     lbSwipeArea.addEventListener("touchstart", (e) => {
       if (listaLightbox.length <= 1) return;
-      if (ehVideo(listaLightbox[lbIndex])) return; // Deixa o player de vídeo livre
+      if (ehVideo(listaLightbox[lbIndex])) return;
       touchStartX = e.touches[0].clientX;
       touchCurrentX = touchStartX;
       isSwiping = true;
@@ -1410,6 +1645,7 @@
     function limparVideoAtual() {
       lbVid.pause();
       lbVid.removeAttribute("src");
+      vidFallback.style.display = "none";
       if (videoBlobUrlAtual) {
         URL.revokeObjectURL(videoBlobUrlAtual);
         videoBlobUrlAtual = null;
@@ -1451,6 +1687,7 @@
         document.getElementById("btn-hd").style.display = "none";
         document.getElementById("btn-share").style.display = "none";
         document.getElementById("lb-quality").textContent = "Carregando vídeo...";
+        document.getElementById("video-drive-link").href = `https://drive.google.com/file/d/${f.id}/view`;
 
         if (String(f.id).startsWith("temp_") && f.fullUrl) {
           lbVid.src = f.fullUrl;
@@ -1466,6 +1703,7 @@
           });
           if (!res.ok) {
             document.getElementById("lb-quality").textContent = "Erro no vídeo";
+            vidFallback.style.display = "block";
             return;
           }
           const blob = await res.blob();
@@ -1476,11 +1714,11 @@
           lbVid.play().catch(() => {});
         } catch {
           document.getElementById("lb-quality").textContent = "Sem conexão";
+          vidFallback.style.display = "block";
         }
         return;
       }
 
-      // Modo Foto
       lbVid.style.display = "none";
       lbImg.style.display = "block";
       document.getElementById("btn-share").style.display = "inline-flex";
@@ -1750,12 +1988,12 @@
 
     function ativarEscolhaNoMapa() {
       fecharTudo();
-      escolhendoLocal = true;
+      modoEscolhaMapa = "upload";
       document.getElementById("pick-banner").style.display = "flex";
     }
 
     function cancelarEscolhaLocal() {
-      escolhendoLocal = false;
+      modoEscolhaMapa = null;
       document.getElementById("pick-banner").style.display = "none";
     }
 
