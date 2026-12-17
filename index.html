@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>Meu Mapa de Viagens</title>
+
+  <!-- Leaflet (Mapa) -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <!-- Leaflet MarkerCluster (Agrupa fotos próximas) -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
+
+  <!-- Google Identity Services (Login OAuth 2.0) -->
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <!-- exifr (Lê GPS e data direto da foto) -->
+  <script src="https://cdn.jsdelivr.net/npm/exifr/dist/lite.umd.js"></script>
+
+  <style>
+    :root {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --primary: #3b82f6;
+      --danger: #ef4444;
+      --radius: 16px;
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    body, html {
+      height: 100%; width: 100%; overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg); color: var(--text);
+    }
+
+    /* Mapa ocupa a tela toda */
+    #map { height: 100%; width: 100%; z-index: 1; }
+
+    /* Tela de Login inicial */
+    #login-screen {
+      position: fixed; inset: 0; z-index: 3000;
+      background: linear-gradient(160deg, #0f172a 0%, #1e293b 100%);
+      display: flex; flex-direction: column; align-items: center;
+      justify-content: center; padding: 24px; text-align: center; gap: 16px;
+    }
+    #login-screen .logo { font-size: 56px; margin-bottom: 4px; }
+    #login-screen h1 { font-size: 26px; font-weight: 700; }
+    #login-screen p { color: var(--muted); font-size: 14px; max-width: 280px; line-height: 1.5; }
+
+    /* Botões padrão */
+    .btn {
+      background: var(--primary); color: #fff; border: none;
+      padding: 14px 24px; border-radius: 12px; font-size: 15px;
+      font-weight: 600; cursor: pointer; display: inline-flex;
+      align-items: center; justify-content: center; gap: 8px;
+      transition: transform 0.1s, opacity 0.2s;
+    }
+    .btn:active { transform: scale(0.97); }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-full { width: 100%; }
+    .btn-danger { background: var(--danger); padding: 8px 12px; font-size: 13px; border-radius: 8px; }
+    .btn-ghost { background: rgba(255,255,255,0.1); color: #fff; padding: 8px 14px; font-size: 13px; border-radius: 10px; }
+
+    /* Barra superior flutuante (contador de fotos) */
+    #topbar {
+      position: fixed; top: 12px; left: 12px; right: 12px; z-index: 1000;
+      display: none; justify-content: space-between; align-items: center;
+      pointer-events: none;
+    }
+    .pill {
+      pointer-events: auto;
+      background: rgba(15, 23, 42, 0.85); backdrop-filter: blur(10px);
+      border: 1px solid rgba(255,255,255,0.1);
+      color: #fff; padding: 8px 14px; border-radius: 999px;
+      font-size: 13px; font-weight: 600;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.3);
+    }
+
+    /* Barra de navegação inferior (estilo app de celular) */
+    #bottom-nav {
+      position: fixed; bottom: 0; left: 0; right: 0; z-index: 1000;
+      background: rgba(15, 23, 42, 0.92); backdrop-filter: blur(14px);
+      border-top: 1px solid rgba(255,255,255,0.08);
+      display: none; justify-content: space-around; align-items: center;
+      padding: 10px 8px calc(10px + var(--safe-bottom));
+    }
+    .nav-btn {
+      background: none; border: none; color: var(--muted);
+      display: flex; flex-direction: column; align-items: center; gap: 4px;
+      font-size: 11px; font-weight: 600; cursor: pointer; padding: 4px 16px;
+    }
+    .nav-btn.active { color: var(--primary); }
+    .nav-btn span.icon { font-size: 22px; }
+    .nav-btn.add-btn {
+      background: var(--primary); color: #fff; border-radius: 999px;
+      padding: 10px 20px; flex-direction: row; font-size: 14px;
+      box-shadow: 0 4px 14px rgba(59, 130, 246, 0.4);
+    }
+
+    /* Gavetas deslizantes (Upload e Lista de Lugares) */
+    .sheet-backdrop {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.5);
+      z-index: 1500; display: none; align-items: flex-end;
+    }
+    .sheet-backdrop.open { display: flex; }
+    .sheet {
+      width: 100%; max-height: 82vh; overflow-y: auto;
+      background: var(--surface); border-radius: 24px 24px 0 0;
+      padding: 20px 20px calc(24px + var(--safe-bottom));
+      display: flex; flex-direction: column; gap: 14px;
+      box-shadow: 0 -10px 30px rgba(0,0,0,0.4);
+    }
+    .sheet-header {
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .sheet-header h2 { font-size: 18px; }
+    .close-btn {
+      background: rgba(255,255,255,0.1); border: none; color: #fff;
+      width: 32px; height: 32px; border-radius: 50%; font-size: 18px; cursor: pointer;
+    }
+
+    /* Campos do formulário */
+    label { font-size: 12px; color: var(--muted); font-weight: 600; display: block; margin-bottom: 4px; }
+    input[type="text"], input[type="date"], textarea {
+      width: 100%; padding: 12px; border-radius: 10px;
+      border: 1px solid rgba(255,255,255,0.15);
+      background: #0f172a; color: #fff; font-size: 15px;
+    }
+    .file-drop {
+      border: 2px dashed rgba(255,255,255,0.2); border-radius: 12px;
+      padding: 18px; text-align: center; background: #0f172a; cursor: pointer;
+    }
+    #preview-img {
+      width: 100%; max-height: 180px; object-fit: cover;
+      border-radius: 10px; display: none; margin-top: 10px;
+    }
+    .hint { font-size: 12px; color: var(--muted); line-height: 1.4; }
+    .hint.ok { color: #4ade80; }
+    .hint.warn { color: #fbbf24; }
+
+    /* Banner de modo "Toque no mapa para marcar local" */
+    #pick-banner {
+      position: fixed; top: 64px; left: 12px; right: 12px; z-index: 1200;
+      background: var(--primary); color: #fff; padding: 12px 16px;
+      border-radius: 12px; font-size: 14px; font-weight: 600;
+      display: none; justify-content: space-between; align-items: center;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.4);
+    }
+
+    /* Lista de fotos/lugares */
+    .place-item {
+      display: flex; align-items: center; gap: 12px;
+      background: #0f172a; padding: 10px; border-radius: 12px; cursor: pointer;
+    }
+    .place-item img {
+      width: 56px; height: 56px; border-radius: 8px; object-fit: cover; flex-shrink: 0;
+    }
+    .place-info { flex: 1; min-width: 0; }
+    .place-info strong { display: block; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .place-info small { color: var(--muted); font-size: 12px; }
+
+    /* Popup do Leaflet customizado */
+    .leaflet-popup-content-wrapper {
+      background: var(--surface); color: #fff; border-radius: 14px; padding: 0; overflow: hidden;
+    }
+    .leaflet-popup-content { margin: 0; width: 240px !important; }
+    .leaflet-popup-tip { background: var(--surface); }
+    .popup-card img { width: 100%; height: 160px; object-fit: cover; display: block; cursor: pointer; }
+    .popup-body { padding: 12px; }
+    .popup-body h3 { font-size: 15px; margin-bottom: 4px; }
+    .popup-body .date { font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+    .popup-actions { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; }
+
+    /* Visualizador tela cheia */
+    #lightbox {
+      position: fixed; inset: 0; z-index: 4000; background: rgba(0,0,0,0.95);
+      display: none; flex-direction: column; justify-content: center; align-items: center; padding: 16px;
+    }
+    #lightbox.open { display: flex; }
+    #lightbox img { max-width: 100%; max-height: 82vh; border-radius: 8px; object-fit: contain; }
+    #lightbox .caption { margin-top: 12px; text-align: center; font-size: 14px; color: #e2e8f0; }
+
+    /* Pino customizado */
+    .photo-pin {
+      width: 38px; height: 38px; border-radius: 50%; border: 3px solid #fff;
+      background-size: cover; background-position: center;
+      box-shadow: 0 3px 10px rgba(0,0,0,0.5);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Tela de Login (ninguém acessa sem logar no seu Google) -->
+  <div id="login-screen">
+    <div class="logo">🌍</div>
+    <h1>Meu Mapa de Viagens</h1>
+    <p>Suas fotos ficam 100% privadas no seu Google Drive. Apenas sua conta pode abrir e adicionar lugares.</p>
+    <button class="btn" onclick="fazerLogin()">Entrar com Google</button>
+    <p id="login-status" style="font-size:12px; margin-top:8px;"></p>
+  </div>
+
+  <!-- Barra superior com contador -->
+  <div id="topbar">
+    <div class="pill" id="stats-pill">0 fotos no mapa</div>
+    <button class="pill" style="cursor:pointer; border:none;" onclick="ajustarZoomTotal()">Ver tudo</button>
+  </div>
+
+  <!-- Banner quando o usuário está escolhendo o local no mapa -->
+  <div id="pick-banner">
+    <span>Toque no mapa onde tirou a foto</span>
+    <button class="btn-ghost" onclick="cancelarEscolhaLocal()">Cancelar</button>
+  </div>
+
+  <!-- Mapa-múndi -->
+  <div id="map"></div>
+
+  <!-- Barra inferior (estilo app) -->
+  <div id="bottom-nav">
+    <button class="nav-btn active" onclick="fecharGavetas()">
+      <span class="icon">🗺️</span>
+      <span>Mapa</span>
+    </button>
+    <button class="nav-btn add-btn" onclick="abrirUpload()">
+      <span>＋ Nova Foto</span>
+    </button>
+    <button class="nav-btn" onclick="abrirLista()">
+      <span class="icon">📍</span>
+      <span>Lugares</span>
+    </button>
+  </div>
+
+  <!-- Gaveta: Adicionar Nova Foto -->
+  <div class="sheet-backdrop" id="upload-sheet">
+    <div class="sheet">
+      <div class="sheet-header">
+        <h2>Adicionar Foto ao Mapa</h2>
+        <button class="close-btn" onclick="fecharGavetas()">×</button>
+      </div>
+
+      <div class="file-drop" onclick="document.getElementById('fileInput').click()">
+        <div id="file-label">📸 Toque para escolher uma foto</div>
+        <img id="preview-img" alt="Pré-visualização" />
+        <input type="file" id="fileInput" accept="image/*" style="display:none" onchange="aoSelecionarFoto(event)" />
+      </div>
+
+      <div id="gps-status" class="hint">O app tenta ler a localização GPS da foto automaticamente.</div>
+
+      <div>
+        <label>Título / Nome do lugar</label>
+        <input type="text" id="tituloInput" placeholder="Ex: Pôr do sol em Goianésia" />
+      </div>
+
+      <div>
+        <label>Data da foto</label>
+        <input type="date" id="dataInput" />
+      </div>
+
+      <div>
+        <label>Localização no mapa</label>
+        <div style="display:flex; gap:8px;">
+          <input type="text" id="coordInput" placeholder="Sem coordenadas" readonly style="flex:1;" />
+          <button type="button" class="btn-ghost" style="white-space:nowrap;" onclick="ativarEscolhaNoMapa()">📍 Marcar</button>
+        </div>
+      </div>
+
+      <button class="btn btn-full" id="btnSalvar" onclick="enviarFoto()">Salvar no Google Drive</button>
+      <div id="upload-status" class="hint" style="text-align:center;"></div>
+    </div>
+  </div>
+
+  <!-- Gaveta: Lista de Lugares -->
+  <div class="sheet-backdrop" id="list-sheet">
+    <div class="sheet">
+      <div class="sheet-header">
+        <h2>Lugares Visitados</h2>
+        <button class="close-btn" onclick="fecharGavetas()">×</button>
+      </div>
+      <div id="places-list" style="display:flex; flex-direction:column; gap:10px;"></div>
+    </div>
+  </div>
+
+  <!-- Visualizador em Tela Cheia -->
+  <div id="lightbox" onclick="this.classList.remove('open')">
+    <img id="lightbox-img" src="" alt="" />
+    <div class="caption" id="lightbox-caption"></div>
+  </div>
+
+  <!-- Scripts do Leaflet e MarkerCluster -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+
+  <script>
+    // =========================================================================
+    // CONFIGURAÇÃO DO SEU PROJETO (confirme se o final do Client ID está igual)
+    // =========================================================================
+    const CLIENT_ID = "1006156079127-u6h5038bpijgudcelhi709rr81hqmqoi.apps.googleusercontent.com";
+    const SCOPES = "https://www.googleapis.com/auth/drive.file";
+    const FOLDER_NAME = "MapaFotosPrivado";
+
+    let accessToken = null;
+    let folderId = null;
+    let fotosCarregadas = [];
+    let selectedLatLng = null;
+    let escolhendoLocal = false;
+    let tempMarker = null;
+
+    // 1. Inicializa o Mapa-Múndi (com zoom no Brasil por padrão)
+    const map = L.map("map", { zoomControl: false }).setView([-14.235, -51.925], 4);
+    L.control.zoom({ position: "bottomright" }).addTo(map);
+
+    // Visual moderno do mapa (CartoDB Voyager)
+    L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", {
+      maxZoom: 19,
+      attribution: "© OpenStreetMap © CARTO"
+    }).addTo(map);
+
+    // Camada que agrupa pinos próximos automaticamente
+    const clusterGroup = L.markerClusterGroup({
+      showCoverageOnHover: false,
+      maxClusterRadius: 45
+    });
+    map.addLayer(clusterGroup);
+
+    // Toque no mapa para definir coordenadas manualmente
+    map.on("click", (e) => {
+      if (!escolhendoLocal) return;
+      selectedLatLng = e.latlng;
+      document.getElementById("coordInput").value =
+        `${e.latlng.lat.toFixed(5)}, ${e.latlng.lng.toFixed(5)}`;
+      if (tempMarker) map.removeLayer(tempMarker);
+      tempMarker = L.marker(e.latlng).addTo(map);
+      cancelarEscolhaLocal();
+      document.getElementById("upload-sheet").classList.add("open");
+      const st = document.getElementById("gps-status");
+      st.textContent = "✅ Local marcado manualmente no mapa!";
+      st.className = "hint ok";
+    });
+
+    // 2. Autenticação OAuth 2.0 (Google Identity Services)
+    function fazerLogin() {
+      const status = document.getElementById("login-status");
+      status.textContent = "Abrindo login seguro do Google...";
+      const tokenClient = google.accounts.oauth2.initTokenClient({
+        client_id: CLIENT_ID,
+        scope: SCOPES,
+        callback: async (res) => {
+          if (res.error) {
+            status.textContent = "Erro no login: " + res.error;
+            return;
+          }
+          accessToken = res.access_token;
+          document.getElementById("login-screen").style.display = "none";
+          document.getElementById("topbar").style.display = "flex";
+          document.getElementById("bottom-nav").style.display = "flex";
+          await prepararPasta();
+          await carregarFotos();
+        }
+      });
+      tokenClient.requestAccessToken();
+    }
+
+    // 3. Cria ou localiza a pasta privada no Google Drive
+    async function prepararPasta() {
+      const q = `name='${FOLDER_NAME}' and mimeType='application/vnd.google-apps.folder' and trashed=false`;
+      const res = await fetch(`https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(q)}`, {
+        headers: { Authorization: `Bearer ${accessToken}` }
+      });
+      const data = await res.json();
+
+      if (data.files && data.files.length > 0) {
+        folderId = data.files[0].id;
+      } else {
+        const createRes = await fetch("https://www.googleapis.com/drive/v3/files", {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            name: FOLDER_NAME,
+            mimeType: "application/vnd.google-apps.folder"
+          })
+        });
+        const newFolder = await createRes.json();
+        folderId = newFolder.id;
+      }
+    }
+
+    // 4. Quando o usuário escolhe uma foto, tenta ler o GPS e a data (EXIF)
+    async function aoSelecionarFoto(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      // Mostra pré-visualização
+      const preview = document.getElementById("preview-img");
+      preview.src = URL.createObjectURL(file);
+      preview.style.display = "block";
+      document.getElementById("file-label").textContent = "Trocar foto: " + file.name;
+
+      const gpsStatus = document.getElementById("gps-status");
+      gpsStatus.textContent = "Lendo dados de GPS da foto...";
+      gpsStatus.className = "hint";
+
+      try {
+        const exif = await exifr.parse(file, ["latitude", "longitude", "DateTimeOriginal"]);
+        if (exif && exif.latitude && exif.longitude) {
+          selectedLatLng = { lat: exif.latitude, lng: exif.longitude };
+          document.getElementById("coordInput").value =
+            `${exif.latitude.toFixed(5)}, ${exif.longitude.toFixed(5)}`;
+          gpsStatus.textContent = "✅ GPS encontrado automaticamente na foto!";
+          gpsStatus.className = "hint ok";
+        } else {
+          selectedLatLng = null;
+          document.getElementById("coordInput").value = "";
+          gpsStatus.textContent = "⚠️ Foto sem GPS. Toque em 'Marcar' para escolher no mapa.";
+          gpsStatus.className = "hint warn";
+        }
+        if (exif && exif.DateTimeOriginal) {
+          const d = new Date(exif.DateTimeOriginal);
+          document.getElementById("dataInput").value = d.toISOString().split("T")[0];
+        }
+      } catch {
+        gpsStatus.textContent = "⚠️ Não foi possível ler GPS. Toque em 'Marcar' no mapa.";
+        gpsStatus.className = "hint warn";
+      }
+    }
+
+    // 5. Envia a foto para a pasta privada no Google Drive
+    async function enviarFoto() {
+      const file = document.getElementById("fileInput").files[0];
+      const titulo = document.getElementById("tituloInput").value.trim() || "Viagem";
+      const dataFoto = document.getElementById("dataInput").value || "";
+      const status = document.getElementById("upload-status");
+      const btn = document.getElementById("btnSalvar");
+
+      if (!file) return alert("Escolha uma foto primeiro.");
+      if (!selectedLatLng) return alert("Toque em 'Marcar' para escolher o local no mapa.");
+
+      btn.disabled = true;
+      status.textContent = "Enviando para o seu Google Drive...";
+      status.className = "hint";
+
+      const metadata = {
+        name: file.name,
+        parents: [folderId],
+        description: titulo,
+        appProperties: {
+          lat: selectedLatLng.lat.toString(),
+          lng: selectedLatLng.lng.toString(),
+          dataFoto: dataFoto
+        }
+      };
+
+      const form = new FormData();
+      form.append("metadata", new Blob([JSON.stringify(metadata)], { type: "application/json" }));
+      form.append("file", file);
+
+      try {
+        const res = await fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart", {
+          method: "POST",
+          headers: { Authorization: `Bearer ${accessToken}` },
+          body: form
+        });
+
+        if (res.ok) {
+          status.textContent = "✅ Foto salva com sucesso!";
+          status.className = "hint ok";
+          if (tempMarker) map.removeLayer(tempMarker);
+          document.getElementById("fileInput").value = "";
+          document.getElementById("preview-img").style.display = "none";
+          document.getElementById("file-label").textContent = "📸 Toque para escolher uma foto";
+          document.getElementById("tituloInput").value = "";
+          document.getElementById("coordInput").value = "";
+          selectedLatLng = null;
+
+          await carregarFotos();
+          setTimeout(() => { fecharGavetas(); status.textContent = ""; }, 900);
+        } else {
+          status.textContent = "Erro ao enviar foto. Tente novamente.";
+          status.className = "hint warn";
+        }
+      } catch (err) {
+        status.textContent = "Falha de conexão ao enviar.";
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    // 6. Carrega todas as fotos privadas da sua pasta e coloca no mapa
+    async function carregarFotos() {
+      clusterGroup.clearLayers();
+      fotosCarregadas = [];
+      document.getElementById("stats-pill").textContent = "Carregando fotos...";
+
+      const q = `'${folderId}' in parents and trashed=false`;
+      const res = await fetch(
+        `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(q)}&fields=files(id,name,description,appProperties)&pageSize=100`,
+        { headers: { Authorization: `Bearer ${accessToken}` } }
+      );
+      const data = await res.json();
+      const files = (data.files || []).filter(f => f.appProperties?.lat && f.appProperties?.lng);
+
+      for (const file of files) {
+        const lat = parseFloat(file.appProperties.lat);
+        const lng = parseFloat(file.appProperties.lng);
+        const dataFoto = file.appProperties.dataFoto || "";
+        const titulo = file.description || file.name;
+
+        // Baixa a imagem autenticada (sem deixá-la pública)
+        const imgRes = await fetch(`https://www.googleapis.com/drive/v3/files/${file.id}?alt=media`, {
+          headers: { Authorization: `Bearer ${accessToken}` }
+        });
+        const blob = await imgRes.blob();
+        const imgUrl = URL.createObjectURL(blob);
+
+        fotosCarregadas.push({ id: file.id, titulo, dataFoto, lat, lng, imgUrl });
+
+        // Cria o pino redondo com a própria foto em miniatura
+        const icon = L.divIcon({
+          className: "",
+          html: `<div class="photo-pin" style="background-image:url('${imgUrl}')"></div>`,
+          iconSize: [38, 38],
+          iconAnchor: [19, 19]
+        });
+
+        const dataFormatada = dataFoto ? dataFoto.split("-").reverse().join("/") : "Sem data";
+        const marker = L.marker([lat, lng], { icon }).bindPopup(`
+          <div class="popup-card">
+            <img src="${imgUrl}" onclick="abrirTelaCheia('${imgUrl}', '${titulo.replace(/'/g, "\\'")}', '${dataFormatada}')" />
+            <div class="popup-body">
+              <h3>${titulo}</h3>
+              <div class="date">📅 ${dataFormatada}</div>
+              <div class="popup-actions">
+                <a href="https://www.google.com/maps?q=${lat},${lng}" target="_blank" style="color:#60a5fa; font-size:12px; text-decoration:none;">Abrir no Maps ↗</a>
+                <button class="btn-danger" onclick="excluirFoto('${file.id}')">Excluir</button>
+              </div>
+            </div>
+          </div>
+        `);
+
+        clusterGroup.addLayer(marker);
+      }
+
+      document.getElementById("stats-pill").textContent =
+        `${fotosCarregadas.length} ${fotosCarregadas.length === 1 ? "foto" : "fotos"} no mapa`;
+
+      if (fotosCarregadas.length > 0) {
+        ajustarZoomTotal();
+      }
+      renderizarLista();
+    }
+
+    // 7. Exclui a foto do Google Drive (manda para a lixeira)
+    async function excluirFoto(fileId) {
+      if (!confirm("Remover esta foto do mapa e enviar para a lixeira do Drive?")) return;
+      await fetch(`https://www.googleapis.com/drive/v3/files/${fileId}`, {
+        method: "PATCH",
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({ trashed: true })
+      });
+      map.closePopup();
+      await carregarFotos();
+    }
+
+    // Funções de interface (gavetas, lista, tela cheia)
+    function ajustarZoomTotal() {
+      if (fotosCarregadas.length === 0) return;
+      map.fitBounds(clusterGroup.getBounds(), { padding: [50, 50], maxZoom: 15 });
+    }
+
+    function abrirUpload() {
+      fecharGavetas();
+      document.getElementById("upload-sheet").classList.add("open");
+    }
+
+    function abrirLista() {
+      fecharGavetas();
+      renderizarLista();
+      document.getElementById("list-sheet").classList.add("open");
+    }
+
+    function fecharGavetas() {
+      document.querySelectorAll(".sheet-backdrop").forEach(el => el.classList.remove("open"));
+    }
+
+    function ativarEscolhaNoMapa() {
+      fecharGavetas();
+      escolhendoLocal = true;
+      document.getElementById("pick-banner").style.display = "flex";
+    }
+
+    function cancelarEscolhaLocal() {
+      escolhendoLocal = false;
+      document.getElementById("pick-banner").style.display = "none";
+    }
+
+    function renderizarLista() {
+      const container = document.getElementById("places-list");
+      if (fotosCarregadas.length === 0) {
+        container.innerHTML = `<p class="hint" style="text-align:center; padding:20px;">Nenhuma foto adicionada ainda.</p>`;
+        return;
+      }
+      container.innerHTML = fotosCarregadas.map(f => `
+        <div class="place-item" onclick="irParaFoto(${f.lat}, ${f.lng})">
+          <img src="${f.imgUrl}" />
+          <div class="place-info">
+            <strong>${f.titulo}</strong>
+            <small>${f.dataFoto ? f.dataFoto.split("-").reverse().join("/") : "Sem data"}</small>
+          </div>
+          <span style="color:var(--muted);">›</span>
+        </div>
+      `).join("");
+    }
+
+    function irParaFoto(lat, lng) {
+      fecharGavetas();
+      map.setView([lat, lng], 16);
+    }
+
+    function abrirTelaCheia(url, titulo, data) {
+      document.getElementById("lightbox-img").src = url;
+      document.getElementById("lightbox-caption").textContent = `${titulo} • ${data}`;
+      document.getElementById("lightbox").classList.add("open");
+    }
+  </script>
+</body>
+</html>
