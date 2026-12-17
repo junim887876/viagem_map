@@ -7,6 +7,9 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Nossas Viagens" />
   <meta name="theme-color" content="#020617" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" href="./app.jpg" />
+  <link rel="icon" type="image/jpeg" href="./app.jpg" />
   <title>Nossas Viagens</title>
 
   <link href="https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.css" rel="stylesheet" />
@@ -91,11 +94,10 @@
       text-align: center;
       display: flex; flex-direction: column; align-items: center; gap: 14px;
     }
-    .app-icon {
-      width: 72px; height: 72px; border-radius: 22px;
-      background: linear-gradient(145deg, #0a84ff, #30d158);
-      display: flex; align-items: center; justify-content: center;
-      box-shadow: 0 14px 28px rgba(10, 132, 255, 0.38);
+    .app-icon-img {
+      width: 76px; height: 76px; border-radius: 22px;
+      object-fit: cover; border: 1px solid var(--border);
+      box-shadow: 0 14px 28px rgba(10, 132, 255, 0.32);
     }
     .login-card h1 { font-size: 25px; font-weight: 700; letter-spacing: -0.02em; }
     .login-card p { font-size: 14px; color: var(--muted); line-height: 1.45; }
@@ -535,11 +537,7 @@
 
   <div id="login-screen">
     <div class="login-card">
-      <div class="app-icon">
-        <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-          <circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>
-        </svg>
-      </div>
+      <img src="./app.jpg" alt="Nossas Viagens" class="app-icon-img" />
       <h1>Nossas Viagens</h1>
       <p>Nosso mapa privado de fotos e vídeos conectado ao Google Drive.</p>
       <button class="btn-primary" onclick="fazerLogin(false)">Entrar com Google</button>
@@ -644,9 +642,7 @@
             <option value="Setembro">Setembro</option><option value="Outubro">Outubro</option>
             <option value="Novembro">Novembro</option><option value="Dezembro">Dezembro</option>
           </select>
-          <select class="ios-select" id="anoInput">
-            <option value="">Ano (opcional)</option>
-          </select>
+          <select class="ios-select" id="anoInput"></select>
         </div>
       </div>
 
@@ -662,7 +658,6 @@
     </div>
   </div>
 
-  <!-- Gaveta de itens que vieram direto do Google Drive sem local -->
   <div class="sheet-backdrop" id="unplaced-sheet" onclick="if(event.target===this) fecharTudo()">
     <div class="sheet">
       <div class="handle"></div>
@@ -813,7 +808,7 @@
     const SCOPES = "https://www.googleapis.com/auth/drive";
     const FOLDER_NAME = "MapaFotosPrivado";
 
-    const CACHE_KEY = "viagem_map_cache_v5";
+    const CACHE_KEY = "viagem_map_cache_v6";
     const COVERS_KEY = "viagem_album_covers_v1";
     const TOKEN_KEY = "viagem_google_token";
     const TOKEN_EXP_KEY = "viagem_google_token_exp";
@@ -833,7 +828,7 @@
 
     let mapMarkers = [];
     let selectedLatLng = null;
-    let modoEscolhaMapa = null; // null | "upload" | "unplaced"
+    let modoEscolhaMapa = null;
     let tempMarker = null;
     let searchTimer = null;
     let arquivosSelecionados = [];
@@ -1051,6 +1046,10 @@
         setTimeout(() => fazerLogin(true), 700);
       } else {
         document.getElementById("login-screen").style.display = "flex";
+      }
+
+      if ("serviceWorker" in navigator) {
+        navigator.serviceWorker.register("./sw.js").catch(() => {});
       }
     });
 
@@ -1337,7 +1336,6 @@
         } catch {}
       }
 
-      // Comprime fotos muito pesadas para manter envio fluido no celular
       if (!isVid && file.type.startsWith("image/") && file.size > 1.8 * 1024 * 1024) {
         try {
           const bitmap = await createImageBitmap(file);
