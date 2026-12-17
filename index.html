@@ -9,17 +9,24 @@
   <meta name="theme-color" content="#020617" />
   <title>Nossas Viagens</title>
 
+  <link href="https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.css" rel="stylesheet" />
   <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/exifr/dist/lite.umd.js"></script>
 
   <style>
     :root {
       --bg: #020617;
-      --surface: #0f172a;
-      --surface-2: rgba(255, 255, 255, 0.08);
-      --border: rgba(255, 255, 255, 0.12);
+      --glass: rgba(15, 23, 42, 0.78);
+      --glass-strong: rgba(15, 23, 42, 0.94);
+      --border: rgba(255, 255, 255, 0.16);
+      --shadow: 0 18px 44px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+      --blur: blur(22px) saturate(160%);
       --text: #f8fafc;
       --muted: #94a3b8;
       --blue: #0a84ff;
+      --pink: #ff375f;
+      --green: #30d158;
+      --yellow: #ffd60a;
       --safe-top: env(safe-area-inset-top, 0px);
       --safe-bottom: env(safe-area-inset-bottom, 0px);
     }
@@ -32,140 +39,283 @@
       touch-action: manipulation; /* Bloqueia zoom de toque duplo no iPhone */
     }
 
-    html, body {
+    body, html {
       height: 100%;
       width: 100%;
+      overflow: hidden;
       font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", sans-serif;
-      background: var(--bg);
       color: var(--text);
+      background: #020617;
+      overscroll-behavior: none;
       -webkit-font-smoothing: antialiased;
       -webkit-text-size-adjust: 100%;
-      overflow-x: hidden;
-      overscroll-behavior-y: none;
     }
 
-    /* Tela de Login (só aparece se não houver cache nem sessão) */
+    #map { width: 100%; height: 100%; background: #020617; }
+
+    .maplibregl-ctrl-bottom-right {
+      right: 14px !important;
+      bottom: calc(96px + var(--safe-bottom)) !important;
+    }
+    .maplibregl-ctrl-group {
+      background: var(--glass) !important;
+      backdrop-filter: var(--blur) !important;
+      -webkit-backdrop-filter: var(--blur) !important;
+      border: 1px solid var(--border) !important;
+      border-radius: 16px !important;
+      box-shadow: var(--shadow) !important;
+      overflow: hidden;
+    }
+    .maplibregl-ctrl-group button {
+      width: 40px !important; height: 40px !important;
+      background: transparent !important;
+      border-bottom: 1px solid rgba(255,255,255,0.1) !important;
+    }
+    .maplibregl-ctrl-icon { filter: invert(1); }
+
+    /* Tela de Login */
     #login-screen {
       position: fixed; inset: 0; z-index: 5000;
-      background: radial-gradient(circle at 20% 20%, rgba(10, 132, 255, 0.25), transparent 45%), #020617;
+      background:
+        radial-gradient(circle at 20% 20%, rgba(10, 132, 255, 0.32), transparent 45%),
+        radial-gradient(circle at 80% 30%, rgba(94, 92, 230, 0.28), transparent 45%),
+        #020617;
       display: none; align-items: center; justify-content: center; padding: 24px;
     }
     .login-card {
-      width: 100%; max-width: 340px; padding: 34px 26px; border-radius: 28px;
-      background: rgba(15, 23, 42, 0.9); border: 1px solid var(--border);
-      text-align: center; display: flex; flex-direction: column; align-items: center; gap: 14px;
+      width: 100%; max-width: 340px; padding: 36px 26px;
+      border-radius: 32px;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid var(--border);
+      box-shadow: 0 28px 70px rgba(0, 0, 0, 0.55);
+      text-align: center;
+      display: flex; flex-direction: column; align-items: center; gap: 14px;
     }
     .app-icon {
-      width: 68px; height: 68px; border-radius: 20px;
+      width: 72px; height: 72px; border-radius: 22px;
       background: linear-gradient(145deg, #0a84ff, #30d158);
       display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 14px 28px rgba(10, 132, 255, 0.38);
     }
-    .login-card h1 { font-size: 24px; font-weight: 700; }
-    .login-card p { font-size: 14px; color: var(--muted); line-height: 1.4; }
+    .login-card h1 { font-size: 25px; font-weight: 700; letter-spacing: -0.02em; }
+    .login-card p { font-size: 14px; color: var(--muted); line-height: 1.45; }
 
     .btn-primary {
-      width: 100%; border: none; background: var(--blue); color: #fff;
-      padding: 13px 18px; border-radius: 999px; font-size: 16px; font-weight: 600;
-      cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      width: 100%; border: none;
+      background: linear-gradient(180deg, #2196ff 0%, #0a84ff 100%);
+      color: #fff; padding: 13px 20px; border-radius: 999px;
+      font-size: 16px; font-weight: 600; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
     }
-    .btn-primary:active { opacity: 0.85; transform: scale(0.98); }
+    .btn-primary:active { transform: scale(0.97); }
 
     .btn-soft {
-      border: 1px solid var(--border); background: var(--surface-2); color: #fff;
-      padding: 8px 13px; border-radius: 12px; font-size: 13px; font-weight: 600; cursor: pointer;
+      border: 1px solid var(--border); background: rgba(255,255,255,0.1);
+      color: #fff; padding: 10px 14px; border-radius: 12px;
+      font-size: 13px; font-weight: 600; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
     }
     .btn-warn {
-      border: 1px solid rgba(255, 214, 10, 0.45); background: rgba(255, 214, 10, 0.16); color: #ffd60a;
-      padding: 8px 12px; border-radius: 12px; font-size: 12px; font-weight: 700; cursor: pointer;
+      border: 1px solid rgba(255, 214, 10, 0.45); background: rgba(255, 214, 10, 0.18);
+      color: var(--yellow); padding: 6px 12px; border-radius: 999px;
+      font-size: 12px; font-weight: 700; cursor: pointer;
     }
     .btn-danger {
       border: 1px solid rgba(255, 69, 58, 0.35); background: rgba(255, 69, 58, 0.16);
-      color: #ff6961; padding: 8px 16px; border-radius: 999px; font-size: 13px; font-weight: 600; cursor: pointer;
+      color: #ff6961; padding: 8px 14px; border-radius: 999px;
+      font-size: 13px; font-weight: 600; cursor: pointer;
     }
 
-    /* Topo fixo leve */
-    #app-header {
-      position: sticky; top: 0; z-index: 100;
-      background: rgba(2, 6, 23, 0.96);
-      border-bottom: 1px solid var(--border);
-      padding: calc(12px + var(--safe-top)) 14px 12px;
-      display: none; flex-direction: column; gap: 10px;
+    /* Toast discreto */
+    #sync-toast {
+      position: fixed;
+      top: calc(122px + var(--safe-top));
+      left: 50%; transform: translateX(-50%);
+      z-index: 6000;
+      background: var(--glass-strong);
+      border: 1px solid var(--border);
+      color: #fff; padding: 8px 16px; border-radius: 999px;
+      font-size: 12px; font-weight: 600;
+      display: none; align-items: center; gap: 8px;
+      box-shadow: var(--shadow); white-space: nowrap;
     }
-    .header-row {
-      display: flex; align-items: center; justify-content: space-between; gap: 8px;
-    }
-    .header-title h1 { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
-    .header-meta { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 8px; margin-top: 2px; }
-    .net-pill {
-      display: inline-flex; align-items: center; gap: 4px;
-      font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px;
-      background: rgba(255,255,255,0.08); color: #e2e8f0;
-    }
-    .net-dot { width: 6px; height: 6px; border-radius: 50%; background: #30d158; }
-    .net-dot.slow { background: #ffd60a; }
-    .net-dot.bad { background: #ff453a; }
+    #sync-toast.show { display: flex; }
 
-    /* font-size: 16px OBRIGATÓRIO para o iPhone NÃO dar zoom ao tocar no campo */
-    .search-input {
-      width: 100%; border: 1px solid var(--border);
-      background: var(--surface); color: #fff;
-      border-radius: 12px; padding: 10px 14px; font-size: 16px; outline: none;
+    /* Topo flutuante: Busca + Chips (Relembrar, Favoritas, Retrospectiva) */
+    #search-wrap {
+      position: fixed;
+      top: calc(10px + var(--safe-top));
+      left: 12px; right: 12px;
+      max-width: 480px; margin: 0 auto;
+      z-index: 1200;
+      display: none; flex-direction: column; gap: 8px;
+    }
+    .search-bar {
+      display: flex; align-items: center; gap: 8px;
+      background: var(--glass);
+      backdrop-filter: var(--blur);
+      -webkit-backdrop-filter: var(--blur);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow);
+      border-radius: 20px; padding: 8px 12px;
+    }
+    .search-bar input {
+      flex: 1; border: none; background: transparent;
+      font-size: 16px; color: #fff; outline: none; min-width: 0;
+    }
+    .search-bar input::placeholder { color: rgba(248, 250, 252, 0.55); }
+    .search-badge {
+      font-size: 12px; font-weight: 700; color: #fff;
+      background: rgba(10, 132, 255, 0.3);
+      border: 1px solid rgba(10, 132, 255, 0.45);
+      padding: 4px 9px; border-radius: 999px; white-space: nowrap;
+    }
+    .quick-bar {
+      display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 1px 0;
+    }
+    .quick-bar::-webkit-scrollbar { display: none; }
+    .chip {
+      border: 1px solid var(--border);
+      background: var(--glass);
+      backdrop-filter: var(--blur);
+      -webkit-backdrop-filter: var(--blur);
+      color: #f1f5f9;
+      padding: 7px 12px; border-radius: 999px;
+      font-size: 12px; font-weight: 600;
+      white-space: nowrap; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 5px;
+      box-shadow: 0 6px 18px rgba(0,0,0,0.3);
+    }
+    .chip.mem-chip { color: var(--yellow); border-color: rgba(255,214,10,0.35); }
+    .chip.retro-chip { background: linear-gradient(135deg, #0a84ff, #5e5ce6); border-color: transparent; color: #fff; }
+    .chip.fav-chip { color: #ff8aa1; border-color: rgba(255,55,95,0.35); }
+
+    #search-results {
+      background: var(--glass-strong);
+      border: 1px solid var(--border);
+      border-radius: 18px; box-shadow: var(--shadow);
+      overflow: hidden; display: none; max-height: 240px; overflow-y: auto;
+    }
+    .search-item {
+      padding: 12px 14px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      cursor: pointer; display: flex; align-items: center; gap: 10px;
+    }
+    .search-item:last-child { border-bottom: none; }
+    .search-item strong { font-size: 14px; display: block; color: #fff; }
+    .search-item small { font-size: 12px; color: var(--muted); display: block; }
+
+    /* Barra inferior com Mapa / + Fotos / Lugares */
+    #bottom-nav {
+      position: fixed;
+      bottom: calc(18px + var(--safe-bottom));
+      left: 50%; transform: translateX(-50%);
+      z-index: 1200;
+      display: none; align-items: center; gap: 6px;
+      padding: 6px; border-radius: 999px;
+      background: var(--glass);
+      backdrop-filter: var(--blur);
+      -webkit-backdrop-filter: var(--blur);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow);
+    }
+    .nav-btn {
+      border: none; background: transparent; color: rgba(248,250,252,0.75);
+      height: 44px; padding: 0 15px; border-radius: 999px;
+      display: inline-flex; align-items: center; gap: 6px;
+      font-size: 13px; font-weight: 600; cursor: pointer;
+    }
+    .nav-btn.active { background: rgba(255, 255, 255, 0.16); color: #fff; }
+    .nav-btn.add-btn {
+      background: linear-gradient(180deg, #2196ff 0%, #0a84ff 100%);
+      color: #fff; padding: 0 18px;
+      box-shadow: 0 6px 18px rgba(10, 132, 255, 0.4);
     }
 
-    #main-content {
-      display: none;
-      padding: 12px 12px calc(96px + var(--safe-bottom));
-      max-width: 720px; margin: 0 auto;
+    #pick-banner {
+      position: fixed;
+      top: calc(116px + var(--safe-top)); left: 14px; right: 14px;
+      max-width: 420px; margin: 0 auto; z-index: 1300;
+      background: rgba(10, 132, 255, 0.94); color: #fff;
+      padding: 10px 12px 10px 16px; border-radius: 999px;
+      font-size: 13px; font-weight: 600;
+      display: none; justify-content: space-between; align-items: center;
+      box-shadow: 0 10px 26px rgba(10, 132, 255, 0.4);
     }
 
-    .albums-list { display: flex; flex-direction: column; gap: 10px; }
+    /* Pop-up do Álbum (grade estilo nativo do iPhone - padding-bottom 100%) */
+    #album-backdrop {
+      position: fixed; inset: 0; z-index: 2200;
+      background: rgba(2, 6, 23, 0.58);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      display: flex; align-items: center; justify-content: center;
+      padding: 14px;
+      opacity: 0; pointer-events: none;
+      transition: opacity 0.22s ease;
+    }
+    #album-backdrop.open { opacity: 1; pointer-events: auto; }
+    .album-popup {
+      width: 100%; max-width: 440px; max-height: 82vh;
+      background: rgba(15, 23, 42, 0.94);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 26px; padding: 16px;
+      display: flex; flex-direction: column; gap: 12px;
+      box-shadow: 0 28px 70px rgba(0, 0, 0, 0.62);
+      position: relative;
+    }
+    .album-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+    .album-header h2 { font-size: 19px; font-weight: 700; color: #fff; }
+    .album-subtitle { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .album-actions-top { display: flex; align-items: center; gap: 8px; position: relative; }
 
-    .album-card {
-      display: flex; align-items: center; gap: 12px;
-      background: var(--surface); border: 1px solid var(--border);
-      border-radius: 16px; padding: 10px; cursor: pointer;
+    .icon-circle-btn {
+      width: 34px; height: 34px; border-radius: 50%;
+      border: 1px solid rgba(255,255,255,0.16);
+      background: rgba(255,255,255,0.1);
+      color: #fff; font-size: 18px; font-weight: 600;
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer;
     }
-    .album-card:active { background: #1e293b; }
-    .album-thumb-wrap {
-      position: relative; width: 64px; height: 64px; flex-shrink: 0;
-      border-radius: 10px; overflow: hidden; background: #1e293b;
-    }
-    .album-thumb-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; }
-    .album-badge {
-      position: absolute; bottom: 4px; right: 4px;
-      background: rgba(2, 6, 23, 0.85); color: #fff;
-      font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 999px;
-    }
-    .album-info { flex: 1; min-width: 0; }
-    .album-info strong {
-      display: block; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-    }
-    .album-info small { display: block; font-size: 12px; color: var(--muted); margin-top: 2px; }
 
-    /* Grade de fotos estilo nativo do iPhone (padding-bottom 100% nunca esmaga no Safari) */
-    #album-view { display: none; }
-    .album-view-header {
-      display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px;
+    .more-menu {
+      position: absolute; top: 42px; right: 0; z-index: 20;
+      min-width: 210px;
+      background: rgba(30, 41, 59, 0.98);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 16px; padding: 6px;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55);
+      display: none; flex-direction: column; gap: 2px;
     }
-    .album-view-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
-    .album-view-left h2 {
-      font-size: 19px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    .more-menu.open { display: flex; }
+    .menu-item {
+      width: 100%; border: none; background: transparent;
+      color: #fff; font-size: 14px; font-weight: 500;
+      padding: 11px 12px; border-radius: 10px;
+      display: flex; align-items: center; gap: 10px;
+      cursor: pointer; text-decoration: none; text-align: left;
     }
-    .photo-grid {
+
+    /* Grade que NUNCA esmaga fotos no Safari do iPhone */
+    .album-grid {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 2px;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      max-height: 60vh;
       align-content: start;
+      border-radius: 12px;
     }
-    .photo-tile {
+    .album-tile {
       position: relative;
       width: 100%;
-      padding-bottom: 100%; /* Garante quadrado perfeito no iPhone/Safari */
+      padding-bottom: 100%;
       background: #1e293b;
       overflow: hidden;
       cursor: pointer;
     }
-    .photo-tile img {
+    .album-tile img {
       position: absolute;
       inset: 0;
       width: 100%;
@@ -173,53 +323,56 @@
       object-fit: cover;
       display: block;
     }
-
-    #fab-add {
-      position: fixed; right: 16px; bottom: calc(20px + var(--safe-bottom)); z-index: 200;
-      display: none; align-items: center; gap: 6px;
-      border: none; background: var(--blue); color: #fff;
-      padding: 13px 20px; border-radius: 999px; font-size: 15px; font-weight: 600;
-      box-shadow: 0 10px 26px rgba(10, 132, 255, 0.45); cursor: pointer;
+    .tile-fav {
+      position: absolute; top: 4px; right: 4px; z-index: 2;
+      font-size: 12px; filter: drop-shadow(0 1px 3px rgba(0,0,0,0.85));
+    }
+    .tile-cover {
+      position: absolute; bottom: 4px; left: 4px; z-index: 2;
+      background: rgba(10, 132, 255, 0.92); color: #fff;
+      font-size: 9px; font-weight: 700; padding: 2px 5px; border-radius: 4px;
     }
 
-    #sync-toast {
-      position: fixed; bottom: calc(78px + var(--safe-bottom)); left: 50%; transform: translateX(-50%);
-      z-index: 300; background: #1e293b; border: 1px solid var(--border); color: #fff;
-      padding: 8px 16px; border-radius: 999px; font-size: 12px; font-weight: 600;
-      display: none; align-items: center; gap: 8px; white-space: nowrap;
-    }
-    #sync-toast.show { display: flex; }
-
-    /* Gaveta de Upload */
+    /* Gavetas (Upload, Lugares, Favoritas) */
     .sheet-backdrop {
       position: fixed; inset: 0; z-index: 2000;
-      background: rgba(0, 0, 0, 0.72);
+      background: rgba(2, 6, 23, 0.58);
       display: none; align-items: flex-end; justify-content: center;
     }
     .sheet-backdrop.open { display: flex; }
     .sheet {
       width: 100%; max-width: 520px; max-height: 86vh; overflow-y: auto;
-      background: var(--surface); border-top: 1px solid var(--border);
-      border-radius: 26px 26px 0 0;
-      padding: 16px 18px calc(24px + var(--safe-bottom));
+      background: rgba(15, 23, 42, 0.97);
+      border-top: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 28px 28px 0 0;
+      padding: 10px 18px calc(26px + var(--safe-bottom));
       display: flex; flex-direction: column; gap: 12px;
     }
-    .sheet-header { display: flex; justify-content: space-between; align-items: center; }
-    .sheet-header h2 { font-size: 18px; font-weight: 700; }
+    .handle { width: 38px; height: 5px; border-radius: 999px; background: rgba(255, 255, 255, 0.28); margin: 0 auto 2px; }
+    .sheet-header { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .sheet-header h2 { font-size: 19px; font-weight: 700; }
 
-    /* font-size: 16px para evitar zoom automático no iPhone */
+    .ios-group {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 16px; padding: 12px;
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .ios-label { font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
     .ios-input, .ios-select {
-      width: 100%; border: 1px solid var(--border);
-      background: #020617; color: #fff; border-radius: 12px;
-      padding: 12px 14px; font-size: 16px; outline: none;
+      width: 100%; border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(2, 6, 23, 0.8); border-radius: 12px;
+      padding: 12px 14px; font-size: 16px; color: #fff; outline: none;
     }
     .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 
     label.file-drop {
-      display: block; border: 1.5px dashed rgba(10, 132, 255, 0.65);
-      background: rgba(10, 132, 255, 0.12); color: #60a5fa;
-      border-radius: 16px; padding: 18px; text-align: center;
-      font-size: 15px; font-weight: 600; cursor: pointer;
+      display: block;
+      border: 1.5px dashed rgba(10, 132, 255, 0.65);
+      background: rgba(10, 132, 255, 0.12);
+      color: #60a5fa; border-radius: 16px;
+      padding: 18px; text-align: center; font-size: 15px; font-weight: 600;
+      cursor: pointer; user-select: none;
     }
     #preview-grid {
       display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px;
@@ -231,28 +384,64 @@
       position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block;
     }
 
-    .icon-circle-btn {
-      width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--border);
-      background: rgba(255,255,255,0.1); color: #fff; font-size: 18px;
-      display: flex; align-items: center; justify-content: center; cursor: pointer;
+    .hint { font-size: 12px; color: var(--muted); line-height: 1.4; }
+    .hint.ok { color: var(--green); font-weight: 600; }
+    .hint.warn { color: var(--yellow); font-weight: 600; }
+
+    .place-item {
+      display: flex; align-items: center; gap: 12px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      padding: 10px; border-radius: 16px; cursor: pointer;
+    }
+    .place-thumb-wrap { position: relative; width: 58px; height: 58px; flex-shrink: 0; }
+    .place-thumb-wrap img { width: 100%; height: 100%; border-radius: 12px; object-fit: cover; background: #1e293b; }
+    .place-count-badge {
+      position: absolute; bottom: -4px; right: -4px;
+      background: var(--blue); color: #fff; font-size: 11px; font-weight: 700;
+      min-width: 20px; height: 20px; padding: 0 5px;
+      border-radius: 999px; border: 2px solid #0f172a;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .place-info { flex: 1; min-width: 0; }
+    .place-info strong { font-size: 15px; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #fff; }
+    .place-info small { font-size: 12px; color: var(--muted); }
+
+    /* Pinos do Mapa */
+    .pin-wrap { position: relative; width: 48px; height: 48px; cursor: pointer; }
+    .photo-pin {
+      width: 48px; height: 48px; border-radius: 50%;
+      border: 3px solid #fff;
+      background-color: #1e293b;
+      background-size: cover; background-position: center;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.55);
+    }
+    .pin-badge {
+      position: absolute; top: -4px; right: -4px;
+      background: var(--blue); color: #fff; font-size: 11px; font-weight: 700;
+      min-width: 21px; height: 21px; padding: 0 5px;
+      border-radius: 999px; border: 2px solid #0f172a;
+      display: flex; align-items: center; justify-content: center;
     }
 
-    /* Tela Cheia estilo YouTube + Swipe */
+    /* Tela Cheia (Swipe + Favoritos + Capa + Compartilhar + HD) */
     #lightbox {
-      position: fixed; inset: 0; z-index: 5500; background: #000;
+      position: fixed; inset: 0; z-index: 5500;
+      background: #000;
       display: none; flex-direction: column; justify-content: space-between;
-      padding: calc(14px + var(--safe-top)) 14px calc(22px + var(--safe-bottom));
+      padding: calc(14px + var(--safe-top)) 14px calc(20px + var(--safe-bottom));
       touch-action: pan-y;
     }
     #lightbox.open { display: flex; }
-    .lb-top { display: flex; justify-content: space-between; align-items: center; color: #fff; }
+    .lb-top { display: flex; justify-content: space-between; align-items: center; color: #fff; gap: 8px; }
     .lb-quality-tag {
       font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 999px;
       background: rgba(255,255,255,0.14); color: #e2e8f0;
     }
     .lb-img-wrap {
       flex: 1; display: flex; align-items: center; justify-content: center;
-      position: relative; min-height: 0; overflow: hidden; user-select: none;
+      position: relative; min-height: 0; padding: 10px 0; overflow: hidden;
+      user-select: none; -webkit-user-select: none;
     }
     #lightbox-img {
       max-width: 100%; max-height: 100%; object-fit: contain;
@@ -260,116 +449,246 @@
     }
     .lb-nav {
       position: absolute; top: 50%; transform: translateY(-50%);
-      width: 40px; height: 40px; border-radius: 50%; border: none;
-      background: rgba(255,255,255,0.16); color: #fff; font-size: 24px;
-      display: flex; align-items: center; justify-content: center; cursor: pointer; z-index: 5;
+      width: 42px; height: 42px; border-radius: 50%; border: none;
+      background: rgba(255, 255, 255, 0.16); color: #fff;
+      font-size: 26px; cursor: pointer; display: flex; align-items: center; justify-content: center;
+      z-index: 5;
     }
     .lb-prev { left: 4px; }
     .lb-next { right: 4px; }
-    .lb-bottom { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
-    .lb-caption { font-size: 14px; color: #f1f5f9; }
-    .lb-actions { display: flex; gap: 10px; align-items: center; }
+    .lb-bottom { display: flex; flex-direction: column; align-items: center; gap: 10px; color: #fff; text-align: center; }
+    .lb-caption { font-size: 14px; color: rgba(255, 255, 255, 0.92); }
+    .lb-toolbar { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; align-items: center; }
+    .lb-action-btn {
+      border: 1px solid rgba(255,255,255,0.2); background: rgba(255,255,255,0.1);
+      color: #fff; padding: 8px 13px; border-radius: 999px;
+      font-size: 13px; font-weight: 600; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 5px;
+    }
+    .lb-action-btn.fav-on {
+      background: rgba(255, 55, 95, 0.22); border-color: var(--pink); color: #ff6b81;
+    }
+
+    /* Retrospectiva com Carro Viajando */
+    #retro-modal {
+      position: fixed; inset: 0; z-index: 5600;
+      background: linear-gradient(180deg, #070d1f 0%, #0b1630 50%, #020617 100%);
+      display: none; flex-direction: column; justify-content: space-between;
+      padding: calc(14px + var(--safe-top)) 16px calc(22px + var(--safe-bottom));
+    }
+    #retro-modal.open { display: flex; }
+    .retro-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .retro-top h2 { font-size: 20px; font-weight: 800; }
+    .retro-year-select {
+      background: rgba(255,255,255,0.1); color: #fff; border: 1px solid var(--border);
+      border-radius: 999px; padding: 6px 12px; font-size: 16px; font-weight: 600; outline: none;
+    }
+    .retro-progress {
+      width: 100%; height: 4px; background: rgba(255,255,255,0.14); border-radius: 999px; overflow: hidden; margin-top: 8px;
+    }
+    .retro-progress-fill {
+      height: 100%; width: 0%; background: linear-gradient(90deg, #0a84ff, #30d158); transition: width 0.35s ease;
+    }
+    .retro-card-wrap {
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; margin: 10px 0;
+    }
+    .retro-photo-box {
+      width: 100%; max-width: 340px; height: 220px; border-radius: 22px; overflow: hidden;
+      border: 1px solid rgba(255,255,255,0.18); background: #0f172a;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.55); position: relative;
+    }
+    .retro-photo-box img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .retro-photo-overlay {
+      position: absolute; inset: auto 0 0 0;
+      background: linear-gradient(transparent, rgba(2,6,23,0.92));
+      padding: 28px 16px 12px;
+    }
+    .retro-photo-overlay h3 { font-size: 20px; font-weight: 800; }
+    .retro-photo-overlay p { font-size: 13px; color: #cbd5e1; margin-top: 2px; }
+
+    .road-stage {
+      width: 100%; max-width: 420px; margin: 0 auto;
+      background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 20px; padding: 12px 10px 8px;
+    }
+    .road-svg { width: 100%; height: auto; display: block; overflow: visible; }
+    #retro-car { transition: transform 0.9s cubic-bezier(0.34, 1.25, 0.64, 1); }
+    .retro-stops-row { display: flex; justify-content: space-between; gap: 4px; margin-top: 6px; font-size: 11px; color: var(--muted); }
+    .retro-controls { display: flex; justify-content: center; gap: 10px; align-items: center; }
   </style>
 </head>
 <body>
 
+  <!-- Login -->
   <div id="login-screen">
     <div class="login-card">
       <div class="app-icon">
-        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/>
+        <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>
         </svg>
       </div>
       <h1>Nossas Viagens</h1>
-      <p>Galeria ultrarrápida conectada ao seu Google Drive. Tudo salvo na nuvem, sem pesar seu celular.</p>
+      <p>Nosso mapa privado de fotos conectado ao Google Drive. Tudo na nuvem, sem pesar seu celular.</p>
       <button class="btn-primary" onclick="fazerLogin(false)">Entrar com Google</button>
-      <p id="login-status" style="font-size:12px; color:#94a3b8;"></p>
+      <p id="login-status" style="font-size:12px; opacity:0.85;"></p>
     </div>
   </div>
 
-  <header id="app-header">
-    <div class="header-row">
-      <div class="header-title">
-        <h1>Nossas Viagens</h1>
-        <div class="header-meta">
-          <span id="stats-text">0 álbuns • 0 fotos</span>
-          <span class="net-pill">
-            <span class="net-dot" id="net-dot"></span>
-            <span id="net-label">Auto</span>
-          </span>
-        </div>
-      </div>
-      <div style="display:flex; gap:6px; align-items:center;">
-        <button class="btn-warn" id="btn-reconnect" style="display:none;" onclick="fazerLogin(false)">Reconectar</button>
-        <button class="btn-soft" onclick="atualizarManual()">Atualizar</button>
-      </div>
-    </div>
-    <input type="text" id="searchInput" class="search-input" placeholder="Buscar viagem ou lugar..." oninput="renderizarAlbuns()" />
-  </header>
-
-  <main id="main-content">
-    <div id="albums-view">
-      <div class="albums-list" id="albums-list"></div>
-    </div>
-
-    <div id="album-view">
-      <div class="album-view-header">
-        <div class="album-view-left">
-          <button class="icon-circle-btn" onclick="voltarParaAlbuns()">‹</button>
-          <div>
-            <h2 id="album-title">Lugar</h2>
-            <small id="album-subtitle" style="color:var(--muted); font-size:12px;">0 fotos</small>
-          </div>
-        </div>
-        <button class="btn-soft" onclick="adicionarMaisNoAlbumAtual()">+ Fotos</button>
-      </div>
-      <div class="photo-grid" id="photo-grid"></div>
-    </div>
-  </main>
-
-  <button id="fab-add" onclick="abrirUpload()">+ Adicionar</button>
   <div id="sync-toast"><span id="sync-text">Sincronizando...</span></div>
 
+  <!-- Busca + Chips -->
+  <div id="search-wrap">
+    <div class="search-bar">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+      </svg>
+      <input type="text" id="citySearch" placeholder="Buscar cidade ou lugar..." autocomplete="off" oninput="aoDigitarCidade(this.value)" />
+      <button class="btn-warn" id="btn-reconnect" style="display:none;" onclick="fazerLogin(false)">Reconectar</button>
+      <span class="search-badge" id="stats-badge">0</span>
+    </div>
+    <div class="quick-bar">
+      <button class="chip mem-chip" onclick="relembrarFoto()">✨ Relembrar</button>
+      <button class="chip fav-chip" onclick="abrirFavoritas()">❤️ Favoritas</button>
+      <button class="chip retro-chip" onclick="abrirRetrospectiva()">🚗 Retrospectiva</button>
+    </div>
+    <div id="search-results"></div>
+  </div>
+
+  <div id="pick-banner">
+    <span>Toque no mapa para marcar</span>
+    <button style="background:rgba(255,255,255,0.22); border:none; color:#fff; padding:6px 12px; border-radius:999px; font-weight:600; font-size:12px;" onclick="cancelarEscolhaLocal()">Cancelar</button>
+  </div>
+
+  <div id="map"></div>
+
+  <!-- Barra Inferior (Mapa / + Fotos / Lugares) -->
+  <div id="bottom-nav">
+    <button class="nav-btn active" id="nav-mapa" onclick="fecharTudo()">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/>
+      </svg>
+      Mapa
+    </button>
+    <button class="nav-btn add-btn" onclick="abrirUpload()">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+        <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+      </svg>
+      Fotos
+    </button>
+    <button class="nav-btn" id="nav-lugares" onclick="abrirLista()">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/>
+      </svg>
+      Lugares
+    </button>
+  </div>
+
+  <!-- Pop-up do Álbum (grade estilo iPhone) -->
+  <div id="album-backdrop" onclick="if(event.target===this) fecharAlbum()">
+    <div class="album-popup" onclick="fecharMenuOpcoes(event)">
+      <div class="album-header">
+        <div>
+          <h2 id="album-title">Lugar</h2>
+          <div class="album-subtitle" id="album-subtitle">0 fotos</div>
+        </div>
+        <div class="album-actions-top">
+          <button class="icon-circle-btn" id="btn-more-options" onclick="toggleMenuOpcoes(event)">•••</button>
+          <button class="icon-circle-btn" onclick="fecharAlbum()">×</button>
+
+          <div class="more-menu" id="more-menu">
+            <button class="menu-item" onclick="adicionarMaisNoAlbumAtual()">+ Adicionar mais fotos</button>
+            <a class="menu-item" id="album-gmaps" href="#" target="_blank">Abrir no Google Maps</a>
+          </div>
+        </div>
+      </div>
+      <div class="album-grid" id="album-grid"></div>
+    </div>
+  </div>
+
   <!-- Gaveta de Upload -->
-  <div class="sheet-backdrop" id="upload-sheet" onclick="if(event.target===this) fecharUpload()">
+  <div class="sheet-backdrop" id="upload-sheet" onclick="if(event.target===this) fecharTudo()">
     <div class="sheet">
+      <div class="handle"></div>
       <div class="sheet-header">
         <h2 id="upload-title">Adicionar Fotos</h2>
-        <button class="icon-circle-btn" onclick="fecharUpload()">×</button>
+        <button class="icon-circle-btn" onclick="fecharTudo()">×</button>
       </div>
 
       <label class="file-drop" for="fileInput">
-        <span id="file-label">Toque para escolher uma ou várias fotos</span>
+        <span id="file-label">Toque aqui para escolher uma ou várias fotos</span>
       </label>
       <input type="file" id="fileInput" accept="image/*" multiple style="display:none;" onchange="aoSelecionarFotos(event)" />
       <div id="preview-grid"></div>
+      <div id="gps-status" class="hint">Pesquise uma cidade no topo ou toque em "Marcar".</div>
 
-      <input type="text" class="ios-input" id="tituloInput" placeholder="Nome da viagem ou lugar (ex: Gramado)" />
-      <div class="row-2">
-        <select class="ios-select" id="mesInput">
-          <option value="">Mês (opcional)</option>
-          <option value="Janeiro">Janeiro</option><option value="Fevereiro">Fevereiro</option>
-          <option value="Março">Março</option><option value="Abril">Abril</option>
-          <option value="Maio">Maio</option><option value="Junho">Junho</option>
-          <option value="Julho">Julho</option><option value="Agosto">Agosto</option>
-          <option value="Setembro">Setembro</option><option value="Outubro">Outubro</option>
-          <option value="Novembro">Novembro</option><option value="Dezembro">Dezembro</option>
-        </select>
-        <select class="ios-select" id="anoInput">
-          <option value="">Ano (opcional)</option>
-        </select>
+      <div class="ios-group">
+        <div class="ios-label">Detalhes (aplicado às fotos)</div>
+        <input type="text" class="ios-input" id="tituloInput" placeholder="Título ou cidade (ex: Gramado)" />
+        <div class="row-2">
+          <select class="ios-select" id="mesInput">
+            <option value="">Mês (opcional)</option>
+            <option value="Janeiro">Janeiro</option><option value="Fevereiro">Fevereiro</option>
+            <option value="Março">Março</option><option value="Abril">Abril</option>
+            <option value="Maio">Maio</option><option value="Junho">Junho</option>
+            <option value="Julho">Julho</option><option value="Agosto">Agosto</option>
+            <option value="Setembro">Setembro</option><option value="Outubro">Outubro</option>
+            <option value="Novembro">Novembro</option><option value="Dezembro">Dezembro</option>
+          </select>
+          <select class="ios-select" id="anoInput">
+            <option value="">Ano (opcional)</option>
+          </select>
+        </div>
       </div>
 
-      <button class="btn-primary" onclick="enviarFotosOtimista()">Salvar no Drive</button>
+      <div class="ios-group">
+        <div class="ios-label">Localização padrão</div>
+        <div style="display:flex; gap:8px;">
+          <input type="text" class="ios-input" id="coordInput" placeholder="Nenhuma selecionada" readonly style="flex:1;" />
+          <button type="button" class="btn-soft" onclick="ativarEscolhaNoMapa()">Marcar</button>
+        </div>
+      </div>
+
+      <button class="btn-primary" onclick="enviarFotosOtimista()">Salvar no Mapa</button>
     </div>
   </div>
 
-  <!-- Tela Cheia estilo YouTube + Swipe -->
+  <!-- Gaveta de Lugares -->
+  <div class="sheet-backdrop" id="list-sheet" onclick="if(event.target===this) fecharTudo()">
+    <div class="sheet">
+      <div class="handle"></div>
+      <div class="sheet-header">
+        <h2>Lugares Visitados</h2>
+        <button class="icon-circle-btn" onclick="fecharTudo()">×</button>
+      </div>
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <span class="hint" id="list-count">0 lugares • 0 fotos</span>
+        <button class="btn-soft" style="padding:6px 12px; font-size:12px;" onclick="fecharTudo(); ajustarZoomTotal();">Ver todos</button>
+      </div>
+      <div id="places-list" style="display:flex; flex-direction:column; gap:10px;"></div>
+    </div>
+  </div>
+
+  <!-- Gaveta de Favoritas -->
+  <div class="sheet-backdrop" id="favs-sheet" onclick="if(event.target===this) fecharTudo()">
+    <div class="sheet">
+      <div class="handle"></div>
+      <div class="sheet-header">
+        <h2>❤️ Favoritas</h2>
+        <button class="icon-circle-btn" onclick="fecharTudo()">×</button>
+      </div>
+      <div class="album-grid" id="favs-grid"></div>
+      <p class="hint" id="favs-empty" style="display:none; text-align:center; padding:24px;">
+        Nenhuma foto favoritada ainda. Abra qualquer foto e toque no coração ❤️
+      </p>
+    </div>
+  </div>
+
+  <!-- Tela Cheia (Swipe + Setas + Favoritar + Capa + Compartilhar + HD) -->
   <div id="lightbox">
     <div class="lb-top">
       <span id="lb-counter" style="font-size:14px; font-weight:600;">1 / 1</span>
       <span class="lb-quality-tag" id="lb-quality">Auto</span>
-      <button class="icon-circle-btn" onclick="fecharLightbox()">×</button>
+      <button class="icon-circle-btn" onclick="fecharTelaCheia()">×</button>
     </div>
     <div class="lb-img-wrap" id="lb-swipe-area">
       <button class="lb-nav lb-prev" id="lb-prev" onclick="navegarLightbox(-1)">‹</button>
@@ -377,39 +696,110 @@
       <button class="lb-nav lb-next" id="lb-next" onclick="navegarLightbox(1)">›</button>
     </div>
     <div class="lb-bottom">
-      <div class="lb-caption" id="lb-caption"></div>
-      <div class="lb-actions">
-        <button class="btn-soft" id="btn-hd" onclick="forcarAltaQualidade()">Carregar HD</button>
-        <button class="btn-danger" onclick="excluirFotoAtual()">Excluir</button>
+      <div class="lb-caption" id="lightbox-caption"></div>
+      <div class="lb-toolbar">
+        <button class="lb-action-btn" id="btn-lb-fav" onclick="alternarFavoritoAtual()">🤍 Favoritar</button>
+        <button class="lb-action-btn" id="btn-lb-cover" onclick="definirComoCapa()">🖼️ Capa</button>
+        <button class="lb-action-btn" onclick="compartilharFotoAtual()">📤 Enviar</button>
+        <button class="lb-action-btn" id="btn-hd" onclick="forcarAltaQualidade()">✨ HD</button>
+        <button class="btn-danger" onclick="excluirFotoAtualLightbox()">Excluir</button>
       </div>
     </div>
   </div>
+
+  <!-- Retrospectiva com Carro Viajando -->
+  <div id="retro-modal">
+    <div>
+      <div class="retro-top">
+        <div>
+          <h2>Retrospectiva 🚗</h2>
+          <small style="color:var(--muted); font-size:12px;" id="retro-summary">Sua estrada de viagens</small>
+        </div>
+        <div style="display:flex; gap:8px; align-items:center;">
+          <select class="retro-year-select" id="retro-year" onchange="iniciarRetrospectiva()"></select>
+          <button class="icon-circle-btn" onclick="fecharRetrospectiva()">×</button>
+        </div>
+      </div>
+      <div class="retro-progress">
+        <div class="retro-progress-fill" id="retro-progress-fill"></div>
+      </div>
+    </div>
+
+    <div class="retro-card-wrap">
+      <div class="retro-photo-box">
+        <img id="retro-img" src="" alt="" />
+        <div class="retro-photo-overlay">
+          <h3 id="retro-place">Lugar</h3>
+          <p id="retro-date">Data • 0 fotos</p>
+        </div>
+      </div>
+
+      <div class="road-stage">
+        <svg class="road-svg" viewBox="0 0 360 110" fill="none">
+          <path id="retro-road-path" d="M 20 82 C 95 25, 165 100, 230 42 C 275 10, 315 65, 340 52"
+                stroke="#1e293b" stroke-width="14" stroke-linecap="round"/>
+          <path d="M 20 82 C 95 25, 165 100, 230 42 C 275 10, 315 65, 340 52"
+                stroke="#475569" stroke-width="2" stroke-dasharray="6 7" stroke-linecap="round"/>
+          <g id="retro-stops-svg"></g>
+          <g id="retro-car" transform="translate(20, 82)">
+            <g transform="translate(-14, -18)">
+              <rect x="2" y="7" width="24" height="9" rx="4" fill="#0a84ff"/>
+              <path d="M7 7 L10 2 L20 2 L23 7 Z" fill="#60a5fa"/>
+              <circle cx="8" cy="17" r="3" fill="#020617" stroke="#f8fafc" stroke-width="1.4"/>
+              <circle cx="20" cy="17" r="3" fill="#020617" stroke="#f8fafc" stroke-width="1.4"/>
+              <circle cx="25" cy="10" r="1.5" fill="#ffd60a"/>
+            </g>
+          </g>
+        </svg>
+        <div class="retro-stops-row" id="retro-stops-label"></div>
+      </div>
+    </div>
+
+    <div class="retro-controls">
+      <button class="btn-soft" onclick="passoRetro(-1)">‹ Anterior</button>
+      <button class="btn-primary" style="width:auto; padding:11px 24px;" id="retro-play-btn" onclick="togglePlayRetro()">Pausar</button>
+      <button class="btn-soft" onclick="passoRetro(1)">Próxima ›</button>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.js"></script>
 
   <script>
     const CLIENT_ID = "1006156079127-u6h5038bpijgudcelhi709rr81hqmqoi.apps.googleusercontent.com";
     const SCOPES = "https://www.googleapis.com/auth/drive";
     const FOLDER_NAME = "MapaFotosPrivado";
 
-    const CACHE_KEY = "viagem_galeria_cache_v2";
+    const CACHE_KEY = "viagem_map_cache_v3";
+    const COVERS_KEY = "viagem_album_covers_v1";
     const TOKEN_KEY = "viagem_google_token";
     const TOKEN_EXP_KEY = "viagem_google_token_exp";
     const FOLDER_KEY = "viagem_google_folder_id";
 
     let accessToken = null;
     let folderId = localStorage.getItem(FOLDER_KEY) || null;
+    let tokenClient = null;
+
     let fotosCarregadas = [];
     let albuns = [];
     let albumAtual = null;
+    let listaLightbox = [];
     let lbIndex = 0;
+
+    let mapMarkers = [];
+    let selectedLatLng = null;
+    let escolhendoLocal = false;
+    let tempMarker = null;
+    let searchTimer = null;
     let arquivosSelecionados = [];
-    let tokenClient = null;
+    let capasPersonalizadas = {};
+
+    try { capasPersonalizadas = JSON.parse(localStorage.getItem(COVERS_KEY) || "{}"); } catch {}
 
     // Bloqueia gesto de pinça acidental no Safari (iPhone)
     document.addEventListener("gesturestart", (e) => e.preventDefault(), { passive: false });
     document.addEventListener("gesturechange", (e) => e.preventDefault(), { passive: false });
 
-    // Preenche anos
-    (function () {
+    (function preencherAnos() {
       const sel = document.getElementById("anoInput");
       const atual = new Date().getFullYear();
       for (let y = atual; y >= 2000; y--) {
@@ -419,35 +809,54 @@
       }
     })();
 
+    // Mapa-múndi satélite
+    const cleanSatelliteStyle = {
+      version: 8,
+      sources: {
+        "raster-tiles": {
+          type: "raster",
+          tiles: ["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"],
+          tileSize: 256
+        }
+      },
+      layers: [{ id: "simple-tiles", type: "raster", source: "raster-tiles", minzoom: 0, maxzoom: 20 }]
+    };
+
+    const map = new maplibregl.Map({
+      container: "map",
+      style: cleanSatelliteStyle,
+      center: [-51.925, -14.235],
+      zoom: 3.5,
+      doubleClickZoom: false
+    });
+    map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "bottom-right");
+
+    map.on("click", (e) => {
+      if (!escolhendoLocal) return;
+      definirLocal(e.lngLat.lat, e.lngLat.lng, "Local marcado no mapa.");
+      cancelarEscolhaLocal();
+      document.getElementById("upload-sheet").classList.add("open");
+    });
+
     // Qualidade adaptativa estilo YouTube
     function obterPerfilRede() {
       const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
-      if (!conn) return { label: "Auto", thumbSize: 320, previewSize: 800, autoHD: false, cls: "" };
-
+      if (!conn) return { label: "Auto", thumbSize: 320, previewSize: 800, autoHD: false };
       const type = conn.effectiveType || "4g";
       const saveData = Boolean(conn.saveData);
       const downlink = typeof conn.downlink === "number" ? conn.downlink : 5;
-
       if (saveData || type === "slow-2g" || type === "2g" || downlink < 0.7) {
-        return { label: "Econômico", thumbSize: 160, previewSize: 480, autoHD: false, cls: "bad" };
+        return { label: "Econômico", thumbSize: 160, previewSize: 480, autoHD: false };
       }
       if (type === "3g" || downlink < 2.5) {
-        return { label: "Médio", thumbSize: 260, previewSize: 720, autoHD: false, cls: "slow" };
+        return { label: "Médio", thumbSize: 260, previewSize: 720, autoHD: false };
       }
-      return { label: "Rápido", thumbSize: 400, previewSize: 1200, autoHD: true, cls: "" };
+      return { label: "Rápido", thumbSize: 400, previewSize: 1200, autoHD: true };
     }
-
-    function atualizarIndicadorRede() {
-      const p = obterPerfilRede();
-      document.getElementById("net-label").textContent = p.label;
-      document.getElementById("net-dot").className = "net-dot " + p.cls;
-    }
-    if (navigator.connection) navigator.connection.addEventListener("change", atualizarIndicadorRede);
 
     function ajustarTamanhoThumb(url, size) {
       if (!url) return "";
-      if (/=s\d+/.test(url)) return url.replace(/=s\d+/, `=s${size}`);
-      return url;
+      return /=s\d+/.test(url) ? url.replace(/=s\d+/, `=s${size}`) : url;
     }
 
     let toastTimer = null;
@@ -459,7 +868,16 @@
       if (ms > 0) toastTimer = setTimeout(() => el.classList.remove("show"), ms);
     }
 
-    function salvarCache() {
+    function definirLocal(lat, lng, msg) {
+      selectedLatLng = { lat, lng };
+      document.getElementById("coordInput").value = `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+      if (tempMarker) tempMarker.remove();
+      tempMarker = new maplibregl.Marker({ color: "#0a84ff" }).setLngLat([lng, lat]).addTo(map);
+      const st = document.getElementById("gps-status");
+      st.textContent = msg; st.className = "hint ok";
+    }
+
+    function salvarCacheLeve() {
       try {
         const leve = fotosCarregadas
           .filter(f => !String(f.id).startsWith("temp_"))
@@ -467,6 +885,9 @@
             id: f.id,
             titulo: f.titulo,
             periodo: f.periodo,
+            favorito: Boolean(f.favorito),
+            lat: f.lat,
+            lng: f.lng,
             baseThumb: f.baseThumb
           }));
         localStorage.setItem(CACHE_KEY, JSON.stringify(leve));
@@ -475,10 +896,8 @@
 
     function mostrarAppPrincipal() {
       document.getElementById("login-screen").style.display = "none";
-      document.getElementById("app-header").style.display = "flex";
-      document.getElementById("main-content").style.display = "block";
-      document.getElementById("fab-add").style.display = "inline-flex";
-      atualizarIndicadorRede();
+      document.getElementById("search-wrap").style.display = "flex";
+      document.getElementById("bottom-nav").style.display = "flex";
     }
 
     function salvarToken(token, expiresInSec) {
@@ -503,20 +922,19 @@
           scope: SCOPES,
           callback: async (res) => {
             if (res.error) {
-              // Se a renovação silenciosa falhar, mantém o app aberto com o cache e mostra botão discreto
               if (fotosCarregadas.length > 0) {
                 mostrarAppPrincipal();
                 document.getElementById("btn-reconnect").style.display = "inline-flex";
               } else {
                 document.getElementById("login-screen").style.display = "flex";
-                document.getElementById("login-status").textContent = "Toque para reconectar sua conta.";
+                document.getElementById("login-status").textContent = "Toque para reconectar.";
               }
               return;
             }
             salvarToken(res.access_token, res.expires_in);
             mostrarAppPrincipal();
             if (!folderId) await prepararPasta();
-            await carregarFotos(false);
+            await carregarFotos();
           }
         });
       }
@@ -535,7 +953,7 @@
       tokenClient.requestAccessToken({ prompt: silencioso ? "none" : "" });
     }
 
-    // Boot automático ao abrir o app (não desloga mais!)
+    // Boot automático: nunca desloga se tiver cache ou token válido
     window.addEventListener("load", async () => {
       const rawCache = localStorage.getItem(CACHE_KEY);
       const temCache = Boolean(rawCache && rawCache.length > 4);
@@ -543,7 +961,8 @@
         try {
           fotosCarregadas = JSON.parse(rawCache).map(it => ({ ...it, localUrl: null, fullUrl: null }));
           mostrarAppPrincipal();
-          atualizarDados();
+          atualizarMapaELista();
+          ajustarZoomTotal();
         } catch {}
       }
 
@@ -552,11 +971,10 @@
         accessToken = valido;
         mostrarAppPrincipal();
         if (!folderId) await prepararPasta();
-        await carregarFotos(false);
+        await carregarFotos();
       } else if (temCache) {
-        // Mostra o botão discreto e tenta renovar silenciosamente em segundo plano
         document.getElementById("btn-reconnect").style.display = "inline-flex";
-        setTimeout(() => fazerLogin(true), 600);
+        setTimeout(() => fazerLogin(true), 700);
       } else {
         document.getElementById("login-screen").style.display = "flex";
       }
@@ -588,51 +1006,56 @@
       if (folderId) localStorage.setItem(FOLDER_KEY, folderId);
     }
 
-    function atualizarManual() {
-      if (!tokenValido()) {
-        fazerLogin(false);
-        return;
-      }
-      carregarFotos(true);
-    }
-
-    async function carregarFotos(forcarToast) {
+    async function carregarFotos() {
       if (!folderId || !accessToken) return;
-      if (forcarToast) mostrarToast("Atualizando do Drive...");
-
-      const q = `'${folderId}' in parents and trashed=false and mimeType contains 'image/'`;
+      const q = `'${folderId}' in parents and trashed=false`;
       const res = await fetch(
         `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(q)}&fields=files(id,name,description,appProperties,thumbnailLink)&pageSize=200`,
         { headers: { Authorization: `Bearer ${accessToken}` } }
       );
       if (res.status === 401) {
         document.getElementById("btn-reconnect").style.display = "inline-flex";
-        if (forcarToast) mostrarToast("Toque em Reconectar", 2500);
         return;
       }
       const data = await res.json();
-      const files = data.files || [];
+      const files = (data.files || []).filter(f => f.appProperties?.lat && f.appProperties?.lng);
 
       fotosCarregadas = files.map(file => ({
         id: file.id,
         titulo: file.description || file.name,
-        periodo: file.appProperties?.periodo || "",
+        periodo: file.appProperties.periodo || "",
+        favorito: file.appProperties.favorito === "1",
+        lat: parseFloat(file.appProperties.lat),
+        lng: parseFloat(file.appProperties.lng),
         baseThumb: file.thumbnailLink || "",
         localUrl: null,
         fullUrl: null
       }));
 
-      salvarCache();
-      atualizarDados();
-      if (forcarToast) mostrarToast("Atualizado ✓", 1800);
+      salvarCacheLeve();
+      atualizarMapaELista();
     }
 
-    function montarAlbuns() {
+    function urlThumb(f, size) {
+      if (f.localUrl) return f.localUrl;
+      return ajustarTamanhoThumb(f.baseThumb, size);
+    }
+
+    function obterCapaAlbum(alb) {
+      const customId = capasPersonalizadas[alb.key];
+      if (customId) {
+        const achada = alb.fotos.find(f => f.id === customId);
+        if (achada) return achada;
+      }
+      return alb.fotos[0];
+    }
+
+    function montarAlbuns(fotos) {
       const mapa = new Map();
-      for (const f of fotosCarregadas) {
-        const key = (f.titulo || "viagem").toLowerCase().trim();
+      for (const f of fotos) {
+        const key = `${(f.titulo || "viagem").toLowerCase().trim()}_${f.lat.toFixed(3)}_${f.lng.toFixed(3)}`;
         if (!mapa.has(key)) {
-          mapa.set(key, { key, titulo: f.titulo || "Viagem", periodo: f.periodo || "", fotos: [] });
+          mapa.set(key, { key, titulo: f.titulo || "Viagem", periodo: f.periodo || "", lat: f.lat, lng: f.lng, fotos: [] });
         }
         const alb = mapa.get(key);
         alb.fotos.push(f);
@@ -641,151 +1064,154 @@
       return Array.from(mapa.values());
     }
 
-    function atualizarDados() {
-      albuns = montarAlbuns();
-      document.getElementById("stats-text").textContent =
-        `${albuns.length} ${albuns.length === 1 ? "álbum" : "álbuns"} • ${fotosCarregadas.length} ${fotosCarregadas.length === 1 ? "foto" : "fotos"}`;
-      renderizarAlbuns();
+    function atualizarMapaELista() {
+      const perfil = obterPerfilRede();
+      mapMarkers.forEach(m => m.remove());
+      mapMarkers = [];
+      albuns = montarAlbuns(fotosCarregadas);
+
+      for (const alb of albuns) {
+        const capaFoto = obterCapaAlbum(alb);
+        const capaUrl = urlThumb(capaFoto, 160);
+        const qtd = alb.fotos.length;
+        const badgeHtml = qtd > 1 ? `<div class="pin-badge">${qtd}</div>` : "";
+
+        const el = document.createElement("div");
+        el.className = "pin-wrap";
+        el.innerHTML = `<div class="photo-pin" style="background-image:url('${capaUrl}')"></div>${badgeHtml}`;
+        el.addEventListener("click", (e) => {
+          e.stopPropagation();
+          abrirAlbum(alb);
+        });
+
+        const marker = new maplibregl.Marker({ element: el })
+          .setLngLat([alb.lng, alb.lat])
+          .addTo(map);
+        mapMarkers.push(marker);
+      }
+
+      document.getElementById("stats-badge").textContent = fotosCarregadas.length;
+      document.getElementById("list-count").textContent =
+        `${albuns.length} ${albuns.length === 1 ? "lugar" : "lugares"} • ${fotosCarregadas.length} ${fotosCarregadas.length === 1 ? "foto" : "fotos"}`;
+      renderizarLista();
 
       if (albumAtual) {
         const atualizado = albuns.find(a => a.key === albumAtual.key);
-        if (atualizado) {
-          albumAtual = atualizado;
-          renderizarGradeAlbum();
-        } else {
-          voltarParaAlbuns();
-        }
+        if (atualizado) albumAtual = atualizado;
       }
     }
 
-    function urlParaExibicao(foto, size) {
-      if (foto.localUrl) return foto.localUrl;
-      if (foto.fullUrl && size >= 800) return foto.fullUrl;
-      return ajustarTamanhoThumb(foto.baseThumb, size);
+    function aoDigitarCidade(texto) {
+      clearTimeout(searchTimer);
+      const box = document.getElementById("search-results");
+      if (texto.trim().length < 2) { box.style.display = "none"; return; }
+      searchTimer = setTimeout(async () => {
+        try {
+          const url = `https://nominatim.openstreetmap.org/search?format=json&limit=5&accept-language=pt-BR&q=${encodeURIComponent(texto)}`;
+          const res = await fetch(url);
+          const itens = await res.json();
+          if (!itens.length) {
+            box.innerHTML = `<div class="search-item"><small>Nenhum lugar encontrado.</small></div>`;
+            box.style.display = "block";
+            return;
+          }
+          box.innerHTML = itens.map(it => {
+            const nomeCurto = it.display_name.split(",")[0].replace(/'/g, "");
+            const resto = it.display_name.split(",").slice(1, 3).join(", ").replace(/'/g, "");
+            return `
+              <div class="search-item" onclick="selecionarCidade(${it.lat}, ${it.lon}, '${nomeCurto}')">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0a84ff" stroke-width="2.2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+                <div><strong>${nomeCurto}</strong><small>${resto}</small></div>
+              </div>
+            `;
+          }).join("");
+          box.style.display = "block";
+        } catch { box.style.display = "none"; }
+      }, 320);
     }
 
-    function renderizarAlbuns() {
-      const termo = document.getElementById("searchInput").value.trim().toLowerCase();
-      const perfil = obterPerfilRede();
-      const filtrados = termo ? albuns.filter(a => a.titulo.toLowerCase().includes(termo)) : albuns;
-
-      const list = document.getElementById("albums-list");
-      if (!filtrados.length) {
-        list.innerHTML = `<p style="text-align:center; color:#94a3b8; padding:32px 12px;">Nenhuma foto encontrada.</p>`;
-        return;
-      }
-
-      list.innerHTML = filtrados.map(alb => {
-        const capa = urlParaExibicao(alb.fotos[0], perfil.thumbSize);
-        const qtd = alb.fotos.length;
-        return `
-          <div class="album-card" onclick="abrirAlbum('${alb.key.replace(/'/g, "\\'")}')">
-            <div class="album-thumb-wrap">
-              <img src="${capa}" loading="lazy" decoding="async" alt="" />
-              ${qtd > 1 ? `<span class="album-badge">${qtd}</span>` : ""}
-            </div>
-            <div class="album-info">
-              <strong>${alb.titulo}</strong>
-              <small>${qtd} ${qtd === 1 ? "foto" : "fotos"}${alb.periodo ? " • " + alb.periodo : ""}</small>
-            </div>
-            <span style="color:#64748b; font-size:20px; padding-right:4px;">›</span>
-          </div>
-        `;
-      }).join("");
-    }
-
-    function abrirAlbum(key) {
-      const alb = albuns.find(a => a.key === key);
-      if (!alb) return;
-      albumAtual = alb;
-      document.getElementById("albums-view").style.display = "none";
-      document.getElementById("album-view").style.display = "block";
-      renderizarGradeAlbum();
-      window.scrollTo(0, 0);
-    }
-
-    function renderizarGradeAlbum() {
-      if (!albumAtual) return;
-      const perfil = obterPerfilRede();
-      document.getElementById("album-title").textContent = albumAtual.titulo;
-      const qtd = albumAtual.fotos.length;
-      document.getElementById("album-subtitle").textContent =
-        `${qtd} ${qtd === 1 ? "foto" : "fotos"}${albumAtual.periodo ? " • " + albumAtual.periodo : ""}`;
-
-      document.getElementById("photo-grid").innerHTML = albumAtual.fotos.map((f, idx) => `
-        <div class="photo-tile" onclick="abrirLightbox(${idx})">
-          <img src="${urlParaExibicao(f, perfil.thumbSize)}" loading="lazy" decoding="async" alt="" />
-        </div>
-      `).join("");
-    }
-
-    function voltarParaAlbuns() {
-      albumAtual = null;
-      document.getElementById("album-view").style.display = "none";
-      document.getElementById("albums-view").style.display = "block";
-    }
-
-    function abrirUpload() {
-      if (!tokenValido()) {
-        fazerLogin(false);
-        return;
-      }
+    function selecionarCidade(lat, lng, nome) {
+      document.getElementById("search-results").style.display = "none";
+      document.getElementById("citySearch").value = nome;
+      map.flyTo({ center: [lng, lat], zoom: 13, duration: 800 });
       document.getElementById("upload-title").textContent = "Adicionar Fotos";
-      document.getElementById("upload-sheet").classList.add("open");
+      definirLocal(lat, lng, `Cidade selecionada: ${nome}`);
+      document.getElementById("tituloInput").value = nome;
+      abrirUpload();
     }
 
-    function adicionarMaisNoAlbumAtual() {
-      if (!albumAtual) return;
-      if (!tokenValido()) {
-        fazerLogin(false);
-        return;
-      }
-      document.getElementById("upload-title").textContent = `Mais fotos em ${albumAtual.titulo}`;
-      document.getElementById("tituloInput").value = albumAtual.titulo;
-      document.getElementById("upload-sheet").classList.add("open");
-    }
-
-    function fecharUpload() {
-      document.getElementById("upload-sheet").classList.remove("open");
-    }
-
-    function aoSelecionarFotos(event) {
+    async function aoSelecionarFotos(event) {
       const files = Array.from(event.target.files || []);
       if (!files.length) return;
-      arquivosSelecionados = files.map(file => ({ file, url: URL.createObjectURL(file) }));
+      arquivosSelecionados = files.map(file => ({ file, url: URL.createObjectURL(file), lat: null, lng: null }));
 
-      const grid = document.getElementById("preview-grid");
-      grid.innerHTML = arquivosSelecionados.slice(0, 8)
-        .map(item => `<div class="pv-tile"><img src="${item.url}" alt="" /></div>`)
-        .join("");
-
+      document.getElementById("preview-grid").innerHTML = arquivosSelecionados.slice(0, 8)
+        .map(item => `<div class="pv-tile"><img src="${item.url}" alt="" /></div>`).join("");
       document.getElementById("file-label").textContent =
         files.length === 1 ? "1 foto pronta (toque para trocar)" : `${files.length} fotos prontas (toque para trocar)`;
+
+      const gpsStatus = document.getElementById("gps-status");
+      if (selectedLatLng) {
+        gpsStatus.textContent = `Pronto! Usando o local escolhido para as ${files.length} fotos.`;
+        gpsStatus.className = "hint ok";
+        return;
+      }
+
+      try {
+        const exif = await Promise.race([
+          exifr.parse(files[0], ["latitude", "longitude"]),
+          new Promise((_, rej) => setTimeout(() => rej("timeout"), 1500))
+        ]);
+        if (exif && exif.latitude && exif.longitude) {
+          arquivosSelecionados.forEach(a => { a.lat = exif.latitude; a.lng = exif.longitude; });
+          gpsStatus.textContent = "GPS detectado automaticamente! Pode salvar.";
+          gpsStatus.className = "hint ok";
+          return;
+        }
+      } catch {}
+
+      gpsStatus.textContent = "Sem GPS detectado. Toque em 'Marcar' ou pesquise a cidade.";
+      gpsStatus.className = "hint warn";
     }
 
     function enviarFotosOtimista() {
-      if (!arquivosSelecionados.length) return alert("Escolha pelo menos uma foto.");
+      if (!tokenValido()) { fazerLogin(false); return; }
+      if (!arquivosSelecionados.length) return alert("Escolha pelo menos uma foto primeiro.");
+
+      const fallbackLat = arquivosSelecionados[0].lat;
+      const fallbackLng = arquivosSelecionados[0].lng;
+      if (!selectedLatLng && !(fallbackLat && fallbackLng)) {
+        return alert("Toque em 'Marcar' no mapa ou pesquise uma cidade antes de salvar.");
+      }
+
       const titulo = document.getElementById("tituloInput").value.trim() || "Viagem";
       const mes = document.getElementById("mesInput").value;
       const ano = document.getElementById("anoInput").value;
       const periodo = [mes, ano].filter(Boolean).join(" de ");
+      const localPadrao = selectedLatLng ? { ...selectedLatLng } : { lat: fallbackLat, lng: fallbackLng };
 
-      const lote = arquivosSelecionados.map((item, i) => {
+      const lote = arquivosSelecionados.map((item, idx) => {
+        const lat = item.lat || localPadrao.lat;
+        const lng = item.lng || localPadrao.lng;
         const objLocal = {
-          id: `temp_${Date.now()}_${i}`,
-          titulo, periodo, baseThumb: "", localUrl: item.url, fullUrl: item.url
+          id: `temp_${Date.now()}_${idx}`,
+          titulo, periodo, favorito: false, lat, lng,
+          baseThumb: "", localUrl: item.url, fullUrl: item.url
         };
-        fotosCarregadas.unshift(objLocal);
-        return { file: item.file, objLocal };
+        fotosCarregadas.push(objLocal);
+        return { file: item.file, lat, lng, objLocal };
       });
 
+      if (tempMarker) tempMarker.remove();
       document.getElementById("fileInput").value = "";
       document.getElementById("preview-grid").innerHTML = "";
-      document.getElementById("file-label").textContent = "Toque para escolher uma ou várias fotos";
+      document.getElementById("file-label").textContent = "Toque aqui para escolher uma ou várias fotos";
       arquivosSelecionados = [];
+      selectedLatLng = null;
 
-      fecharUpload();
-      atualizarDados();
+      atualizarMapaELista();
+      fecharTudo();
+      map.flyTo({ center: [localPadrao.lng, localPadrao.lat], zoom: Math.max(map.getZoom(), 13), duration: 700 });
       uploadEmSegundoPlano(lote, titulo, periodo);
     }
 
@@ -795,7 +1221,12 @@
       mostrarToast(`Enviando 0/${total}...`);
 
       for (const item of lote) {
-        const metadata = { name: item.file.name, parents: [folderId], description: titulo, appProperties: { periodo } };
+        const metadata = {
+          name: item.file.name,
+          parents: [folderId],
+          description: titulo,
+          appProperties: { lat: item.lat.toString(), lng: item.lng.toString(), periodo, favorito: "0" }
+        };
         const form = new FormData();
         form.append("metadata", new Blob([JSON.stringify(metadata)], { type: "application/json" }));
         form.append("file", item.file);
@@ -816,17 +1247,101 @@
         } catch {}
       }
 
-      salvarCache();
+      salvarCacheLeve();
       mostrarToast(`${enviadas}/${total} salvas no Drive ✓`, 2400);
     }
 
-    // Lightbox adaptativo + Swipe
+    // Pop-up do Álbum (grade estilo iPhone)
+    function abrirAlbum(alb) {
+      fecharTudo();
+      albumAtual = alb;
+      const perfil = obterPerfilRede();
+      const customCoverId = capasPersonalizadas[alb.key];
+
+      document.getElementById("album-title").textContent = alb.titulo;
+      const qtdTxt = `${alb.fotos.length} ${alb.fotos.length === 1 ? "foto" : "fotos"}`;
+      document.getElementById("album-subtitle").textContent = alb.periodo ? `${qtdTxt} • ${alb.periodo}` : qtdTxt;
+      document.getElementById("album-gmaps").href = `https://www.google.com/maps?q=${alb.lat},${alb.lng}`;
+
+      document.getElementById("album-grid").innerHTML = alb.fotos.map((f, idx) => `
+        <div class="album-tile" onclick="abrirLightboxLista(albumAtual.fotos, ${idx})">
+          <img src="${urlThumb(f, perfil.thumbSize)}" loading="lazy" decoding="async" alt="" />
+          ${f.favorito ? `<span class="tile-fav">❤️</span>` : ""}
+          ${f.id === customCoverId ? `<span class="tile-cover">CAPA</span>` : ""}
+        </div>
+      `).join("");
+
+      document.getElementById("more-menu").classList.remove("open");
+      document.getElementById("album-backdrop").classList.add("open");
+    }
+
+    function fecharAlbum() {
+      document.getElementById("album-backdrop").classList.remove("open");
+      document.getElementById("more-menu").classList.remove("open");
+    }
+
+    function toggleMenuOpcoes(e) { e.stopPropagation(); document.getElementById("more-menu").classList.toggle("open"); }
+    function fecharMenuOpcoes(e) {
+      if (!e.target.closest("#btn-more-options") && !e.target.closest("#more-menu")) {
+        document.getElementById("more-menu").classList.remove("open");
+      }
+    }
+
+    function adicionarMaisNoAlbumAtual() {
+      if (!albumAtual) return;
+      const alb = albumAtual;
+      fecharTudo();
+      document.getElementById("upload-title").textContent = `Mais fotos em ${alb.titulo}`;
+      document.getElementById("tituloInput").value = alb.titulo;
+      definirLocal(alb.lat, alb.lng, `Adicionando em "${alb.titulo}".`);
+      document.getElementById("upload-sheet").classList.add("open");
+    }
+
+    // Favoritas
+    function abrirFavoritas() {
+      fecharTudo();
+      const favs = fotosCarregadas.filter(f => f.favorito);
+      const grid = document.getElementById("favs-grid");
+      const empty = document.getElementById("favs-empty");
+      const perfil = obterPerfilRede();
+
+      if (!favs.length) {
+        grid.innerHTML = "";
+        empty.style.display = "block";
+      } else {
+        empty.style.display = "none";
+        grid.innerHTML = favs.map((f, idx) => `
+          <div class="album-tile" onclick="abrirLightboxFavoritas(${idx})">
+            <img src="${urlThumb(f, perfil.thumbSize)}" loading="lazy" alt="" />
+            <span class="tile-fav">❤️</span>
+          </div>
+        `).join("");
+      }
+      document.getElementById("favs-sheet").classList.add("open");
+    }
+
+    function abrirLightboxFavoritas(idx) {
+      const favs = fotosCarregadas.filter(f => f.favorito);
+      abrirLightboxLista(favs, idx);
+    }
+
+    // Botão Relembrar (Memória Aleatória)
+    function relembrarFoto() {
+      if (!fotosCarregadas.length) {
+        mostrarToast("Adicione algumas fotos primeiro!", 2000);
+        return;
+      }
+      const idx = Math.floor(Math.random() * fotosCarregadas.length);
+      abrirLightboxLista(fotosCarregadas, idx, true);
+    }
+
+    // Lightbox + Swipe + Favoritos + Capa + Compartilhar + HD
     const lbImg = document.getElementById("lightbox-img");
     const lbSwipeArea = document.getElementById("lb-swipe-area");
     let touchStartX = 0, touchCurrentX = 0, isSwiping = false;
 
     lbSwipeArea.addEventListener("touchstart", (e) => {
-      if (!albumAtual || albumAtual.fotos.length <= 1) return;
+      if (listaLightbox.length <= 1) return;
       touchStartX = e.touches[0].clientX;
       touchCurrentX = touchStartX;
       isSwiping = true;
@@ -851,31 +1366,32 @@
       lbImg.style.opacity = "1";
     });
 
-    document.addEventListener("keydown", (e) => {
-      if (!document.getElementById("lightbox").classList.contains("open")) return;
-      if (e.key === "ArrowRight") navegarLightbox(1);
-      if (e.key === "ArrowLeft") navegarLightbox(-1);
-      if (e.key === "Escape") fecharLightbox();
-    });
-
-    function abrirLightbox(index) {
-      if (!albumAtual || !albumAtual.fotos.length) return;
+    function abrirLightboxLista(lista, index, isMemoria = false) {
+      if (!lista || !lista.length) return;
+      listaLightbox = lista;
       lbIndex = index;
       lbImg.style.transform = "translateX(0)";
       lbImg.style.opacity = "1";
       document.getElementById("lightbox").classList.add("open");
-      atualizarLightbox();
+      atualizarLightbox(isMemoria);
     }
 
-    function atualizarLightbox() {
-      const f = albumAtual.fotos[lbIndex];
-      const total = albumAtual.fotos.length;
+    function atualizarLightbox(isMemoria = false) {
+      const f = listaLightbox[lbIndex];
+      const total = listaLightbox.length;
       const perfil = obterPerfilRede();
 
       document.getElementById("lb-counter").textContent = `${lbIndex + 1} / ${total}`;
-      document.getElementById("lb-caption").textContent = f.periodo ? `${f.titulo} • ${f.periodo}` : f.titulo;
+      const prefix = isMemoria ? "✨ Relembre: " : "";
+      document.getElementById("lightbox-caption").textContent =
+        prefix + (f.periodo ? `${f.titulo} • ${f.periodo}` : f.titulo);
+
       document.getElementById("lb-prev").style.display = total > 1 ? "flex" : "none";
       document.getElementById("lb-next").style.display = total > 1 ? "flex" : "none";
+
+      const favBtn = document.getElementById("btn-lb-fav");
+      favBtn.innerHTML = f.favorito ? "❤️ Favorita" : "🤍 Favoritar";
+      favBtn.classList.toggle("fav-on", Boolean(f.favorito));
 
       if (f.fullUrl) {
         lbImg.src = f.fullUrl;
@@ -889,24 +1405,23 @@
           baixarFotoOriginal(f);
         }
       }
+    }
 
-      if (total > 1) {
-        const prox = albumAtual.fotos[(lbIndex + 1) % total];
-        if (prox && prox.baseThumb) {
-          const pre = new Image();
-          pre.src = ajustarTamanhoThumb(prox.baseThumb, perfil.previewSize);
-        }
-      }
+    function navegarLightbox(dir) {
+      const total = listaLightbox.length;
+      if (!total) return;
+      lbIndex = (lbIndex + dir + total) % total;
+      atualizarLightbox(false);
+    }
+
+    function fecharTelaCheia() {
+      document.getElementById("lightbox").classList.remove("open");
     }
 
     function forcarAltaQualidade() {
-      if (!albumAtual) return;
-      const f = albumAtual.fotos[lbIndex];
+      const f = listaLightbox[lbIndex];
       if (!f || f.fullUrl || String(f.id).startsWith("temp_")) return;
-      if (!tokenValido()) {
-        fazerLogin(false);
-        return;
-      }
+      if (!tokenValido()) { fazerLogin(false); return; }
       document.getElementById("lb-quality").textContent = "Carregando HD...";
       baixarFotoOriginal(f);
     }
@@ -916,49 +1431,273 @@
         const res = await fetch(`https://www.googleapis.com/drive/v3/files/${foto.id}?alt=media`, {
           headers: { Authorization: `Bearer ${accessToken}` }
         });
-        if (!res.ok) return;
+        if (!res.ok) return null;
         const blob = await res.blob();
         foto.fullUrl = URL.createObjectURL(blob);
-        if (albumAtual && albumAtual.fotos[lbIndex]?.id === foto.id) {
+        if (listaLightbox[lbIndex]?.id === foto.id) {
           lbImg.src = foto.fullUrl;
           document.getElementById("lb-quality").textContent = "HD";
           document.getElementById("btn-hd").style.display = "none";
         }
+        return blob;
+      } catch { return null; }
+    }
+
+    async function alternarFavoritoAtual() {
+      const f = listaLightbox[lbIndex];
+      if (!f) return;
+      f.favorito = !f.favorito;
+      salvarCacheLeve();
+      atualizarLightbox(false);
+      mostrarToast(f.favorito ? "Adicionada às Favoritas ❤️" : "Removida das Favoritas", 1600);
+
+      if (accessToken && !String(f.id).startsWith("temp_")) {
+        fetch(`https://www.googleapis.com/drive/v3/files/${f.id}`, {
+          method: "PATCH",
+          headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
+          body: JSON.stringify({ appProperties: { favorito: f.favorito ? "1" : "0" } })
+        }).catch(() => {});
+      }
+    }
+
+    function definirComoCapa() {
+      const f = listaLightbox[lbIndex];
+      if (!f) return;
+      const albKey = `${(f.titulo || "viagem").toLowerCase().trim()}_${f.lat.toFixed(3)}_${f.lng.toFixed(3)}`;
+      capasPersonalizadas[albKey] = f.id;
+      localStorage.setItem(COVERS_KEY, JSON.stringify(capasPersonalizadas));
+      atualizarMapaELista();
+      mostrarToast("Capa do álbum atualizada ✓", 1800);
+    }
+
+    async function compartilharFotoAtual() {
+      const f = listaLightbox[lbIndex];
+      if (!f) return;
+      mostrarToast("Preparando foto...", 1500);
+      try {
+        let blob = null;
+        if (f.fullUrl) {
+          blob = await (await fetch(f.fullUrl)).blob();
+        } else if (accessToken && !String(f.id).startsWith("temp_")) {
+          blob = await baixarFotoOriginal(f);
+        }
+        if (blob && navigator.canShare) {
+          const file = new File([blob], `${f.titulo || "viagem"}.jpg`, { type: blob.type || "image/jpeg" });
+          if (navigator.canShare({ files: [file] })) {
+            await navigator.share({ files: [file], title: f.titulo });
+            return;
+          }
+        }
+        if (navigator.share) {
+          await navigator.share({ title: f.titulo, text: f.periodo ? `${f.titulo} • ${f.periodo}` : f.titulo });
+        } else {
+          mostrarToast("Compartilhamento não suportado neste navegador", 2200);
+        }
       } catch {}
     }
 
-    function navegarLightbox(dir) {
-      if (!albumAtual) return;
-      const total = albumAtual.fotos.length;
-      lbIndex = (lbIndex + dir + total) % total;
-      atualizarLightbox();
-    }
-
-    function fecharLightbox() {
-      document.getElementById("lightbox").classList.remove("open");
-    }
-
-    function excluirFotoAtual() {
-      if (!albumAtual) return;
-      if (!tokenValido()) {
-        fazerLogin(false);
-        return;
-      }
-      const f = albumAtual.fotos[lbIndex];
-      if (!confirm("Remover esta foto e enviar para a lixeira do Drive?")) return;
+    async function excluirFotoAtualLightbox() {
+      const f = listaLightbox[lbIndex];
+      if (!f) return;
+      if (!confirm("Remover esta foto do mapa e enviar para a lixeira do Drive?")) return;
 
       fotosCarregadas = fotosCarregadas.filter(item => item.id !== f.id);
-      salvarCache();
-      fecharLightbox();
-      atualizarDados();
+      salvarCacheLeve();
+      fecharTelaCheia();
+      atualizarMapaELista();
 
-      if (!String(f.id).startsWith("temp_")) {
+      if (albumAtual) {
+        const atualizado = albuns.find(a => a.key === albumAtual.key);
+        if (atualizado) abrirAlbum(atualizado);
+        else fecharAlbum();
+      }
+
+      if (accessToken && !String(f.id).startsWith("temp_")) {
         fetch(`https://www.googleapis.com/drive/v3/files/${f.id}`, {
           method: "PATCH",
           headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
           body: JSON.stringify({ trashed: true })
         }).catch(() => {});
       }
+    }
+
+    // Retrospectiva com Carro Viajando
+    let retroStops = [];
+    let retroIdx = 0;
+    let retroTimer = null;
+    let retroPlaying = true;
+
+    function abrirRetrospectiva() {
+      if (!albuns.length) {
+        mostrarToast("Adicione viagens para ver sua retrospectiva!", 2200);
+        return;
+      }
+      const anos = new Set(["Todos"]);
+      albuns.forEach(a => {
+        const m = (a.periodo || "").match(/\b(20\d{2})\b/);
+        if (m) anos.add(m[1]);
+      });
+      const sel = document.getElementById("retro-year");
+      sel.innerHTML = Array.from(anos).map(y => `<option value="${y}">${y}</option>`).join("");
+      document.getElementById("retro-modal").classList.add("open");
+      iniciarRetrospectiva();
+    }
+
+    function fecharRetrospectiva() {
+      clearInterval(retroTimer);
+      retroTimer = null;
+      document.getElementById("retro-modal").classList.remove("open");
+    }
+
+    function iniciarRetrospectiva() {
+      clearInterval(retroTimer);
+      const ano = document.getElementById("retro-year").value;
+      retroStops = ano === "Todos"
+        ? [...albuns]
+        : albuns.filter(a => (a.periodo || "").includes(ano));
+      if (!retroStops.length) retroStops = [...albuns];
+
+      document.getElementById("retro-summary").textContent =
+        `${retroStops.length} ${retroStops.length === 1 ? "viagem" : "viagens"} na estrada`;
+
+      const path = document.getElementById("retro-road-path");
+      const len = path.getTotalLength();
+      const svgStops = document.getElementById("retro-stops-svg");
+      const labels = document.getElementById("retro-stops-label");
+      svgStops.innerHTML = "";
+      labels.innerHTML = "";
+
+      retroStops.forEach((st, i) => {
+        const frac = retroStops.length === 1 ? 0.5 : i / (retroStops.length - 1);
+        const pt = path.getPointAtLength(len * frac);
+        const dot = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+        dot.setAttribute("cx", pt.x);
+        dot.setAttribute("cy", pt.y);
+        dot.setAttribute("r", "5");
+        dot.setAttribute("fill", "#ffd60a");
+        dot.setAttribute("stroke", "#020617");
+        dot.setAttribute("stroke-width", "1.5");
+        svgStops.appendChild(dot);
+      });
+
+      if (retroStops.length <= 4) {
+        labels.innerHTML = retroStops.map(s => `<span>${s.titulo.slice(0, 12)}</span>`).join("");
+      } else {
+        labels.innerHTML = `<span>${retroStops[0].titulo.slice(0, 14)}</span><span>${retroStops[retroStops.length - 1].titulo.slice(0, 14)}</span>`;
+      }
+
+      retroIdx = 0;
+      retroPlaying = true;
+      document.getElementById("retro-play-btn").textContent = "Pausar";
+      mostrarParadaRetro(0);
+
+      retroTimer = setInterval(() => {
+        if (retroPlaying) passoRetro(1);
+      }, 2800);
+    }
+
+    function mostrarParadaRetro(idx) {
+      if (!retroStops.length) return;
+      const st = retroStops[idx];
+      const capa = obterCapaAlbum(st);
+      document.getElementById("retro-img").src = urlThumb(capa, 800);
+      document.getElementById("retro-place").textContent = st.titulo;
+      document.getElementById("retro-date").textContent =
+        `${st.periodo ? st.periodo + " • " : ""}${st.fotos.length} ${st.fotos.length === 1 ? "foto" : "fotos"}`;
+
+      const pct = retroStops.length === 1 ? 100 : Math.round(((idx + 1) / retroStops.length) * 100);
+      document.getElementById("retro-progress-fill").style.width = `${pct}%`;
+
+      const path = document.getElementById("retro-road-path");
+      const len = path.getTotalLength();
+      const frac = retroStops.length === 1 ? 0.5 : idx / (retroStops.length - 1);
+      const pt = path.getPointAtLength(len * frac);
+      document.getElementById("retro-car").setAttribute("transform", `translate(${pt.x}, ${pt.y})`);
+    }
+
+    function passoRetro(dir) {
+      if (!retroStops.length) return;
+      retroIdx = (retroIdx + dir + retroStops.length) % retroStops.length;
+      mostrarParadaRetro(retroIdx);
+    }
+
+    function togglePlayRetro() {
+      retroPlaying = !retroPlaying;
+      document.getElementById("retro-play-btn").textContent = retroPlaying ? "Pausar" : "Continuar";
+    }
+
+    function ajustarZoomTotal() {
+      if (albuns.length === 0) return;
+      if (albuns.length === 1) {
+        map.flyTo({ center: [albuns[0].lng, albuns[0].lat], zoom: 13 });
+        return;
+      }
+      const bounds = new maplibregl.LngLatBounds();
+      albuns.forEach(a => bounds.extend([a.lng, a.lat]));
+      map.fitBounds(bounds, { padding: 70, maxZoom: 14 });
+    }
+
+    function abrirUpload() {
+      fecharTudo();
+      document.getElementById("upload-title").textContent = "Adicionar Fotos";
+      document.getElementById("upload-sheet").classList.add("open");
+    }
+
+    function abrirLista() {
+      fecharTudo();
+      renderizarLista();
+      document.getElementById("list-sheet").classList.add("open");
+      document.getElementById("nav-mapa").classList.remove("active");
+      document.getElementById("nav-lugares").classList.add("active");
+    }
+
+    function fecharTudo() {
+      document.querySelectorAll(".sheet-backdrop").forEach(el => el.classList.remove("open"));
+      fecharAlbum();
+      document.getElementById("nav-lugares").classList.remove("active");
+      document.getElementById("nav-mapa").classList.add("active");
+    }
+
+    function ativarEscolhaNoMapa() {
+      fecharTudo();
+      escolhendoLocal = true;
+      document.getElementById("pick-banner").style.display = "flex";
+    }
+
+    function cancelarEscolhaLocal() {
+      escolhendoLocal = false;
+      document.getElementById("pick-banner").style.display = "none";
+    }
+
+    function renderizarLista() {
+      const container = document.getElementById("places-list");
+      if (albuns.length === 0) {
+        container.innerHTML = `<p class="hint" style="text-align:center; padding:24px;">Nenhuma foto adicionada ainda.</p>`;
+        return;
+      }
+      container.innerHTML = albuns.map((alb, i) => {
+        const capa = obterCapaAlbum(alb);
+        return `
+          <div class="place-item" onclick="irParaAlbum(${i})">
+            <div class="place-thumb-wrap">
+              <img src="${urlThumb(capa, 160)}" loading="lazy" />
+              ${alb.fotos.length > 1 ? `<span class="place-count-badge">${alb.fotos.length}</span>` : ""}
+            </div>
+            <div class="place-info">
+              <strong>${alb.titulo}</strong>
+              <small>${alb.fotos.length} ${alb.fotos.length === 1 ? "foto" : "fotos"}${alb.periodo ? " • " + alb.periodo : ""}</small>
+            </div>
+            <span style="color:#64748b; font-size:20px; padding-right:4px;">›</span>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function irParaAlbum(idx) {
+      const alb = albuns[idx];
+      if (!alb) return;
+      map.flyTo({ center: [alb.lng, alb.lat], zoom: 14, duration: 800 });
+      abrirAlbum(alb);
     }
   </script>
 </body>
