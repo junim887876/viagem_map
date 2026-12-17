@@ -327,7 +327,6 @@
     }
     .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 
-    /* LABEL NATIVO PARA FUNCIONAR 100% NO IPHONE E ANDROID */
     label.file-drop {
       display: block;
       border: 1.5px dashed rgba(10, 132, 255, 0.6);
@@ -354,7 +353,7 @@
       padding: 10px; border-radius: 16px; cursor: pointer;
     }
     .place-thumb-wrap { position: relative; width: 58px; height: 58px; flex-shrink: 0; }
-    .place-thumb-wrap img { width: 100%; height: 100%; border-radius: 12px; object-fit: cover; }
+    .place-thumb-wrap img { width: 100%; height: 100%; border-radius: 12px; object-fit: cover; background: #1e293b; }
     .place-count-badge {
       position: absolute; bottom: -4px; right: -4px;
       background: var(--blue); color: #fff; font-size: 11px; font-weight: 700;
@@ -370,6 +369,7 @@
     .photo-pin {
       width: 48px; height: 48px; border-radius: 50%;
       border: 3px solid #fff;
+      background-color: #1e293b;
       background-size: cover; background-position: center;
       box-shadow: 0 8px 20px rgba(0, 0, 0, 0.55);
     }
@@ -381,26 +381,38 @@
       display: flex; align-items: center; justify-content: center;
     }
 
+    /* Tela cheia com suporte a arrastar pro lado (swipe) */
     #lightbox {
       position: fixed; inset: 0; z-index: 5500;
       background: rgba(0, 0, 0, 0.96); backdrop-filter: blur(18px);
       display: none; flex-direction: column; justify-content: space-between;
       padding: calc(16px + var(--safe-top)) 16px calc(24px + var(--safe-bottom));
+      touch-action: pan-y;
     }
     #lightbox.open { display: flex; }
     .lb-top { display: flex; justify-content: space-between; align-items: center; color: #fff; }
-    .lb-img-wrap { flex: 1; display: flex; align-items: center; justify-content: center; position: relative; min-height: 0; padding: 12px 0; }
-    #lightbox-img { max-width: 100%; max-height: 100%; border-radius: 14px; object-fit: contain; }
+    .lb-img-wrap {
+      flex: 1; display: flex; align-items: center; justify-content: center;
+      position: relative; min-height: 0; padding: 12px 0; overflow: hidden;
+      user-select: none; -webkit-user-select: none;
+    }
+    #lightbox-img {
+      max-width: 100%; max-height: 100%; border-radius: 14px; object-fit: contain;
+      will-change: transform, opacity;
+      transition: transform 0.22s ease, opacity 0.22s ease;
+    }
     .lb-nav {
       position: absolute; top: 50%; transform: translateY(-50%);
       width: 42px; height: 42px; border-radius: 50%; border: none;
       background: rgba(255, 255, 255, 0.16); color: #fff;
       font-size: 24px; cursor: pointer; display: flex; align-items: center; justify-content: center;
+      z-index: 5;
     }
     .lb-prev { left: 4px; }
     .lb-next { right: 4px; }
     .lb-bottom { display: flex; flex-direction: column; align-items: center; gap: 10px; color: #fff; text-align: center; }
     .lb-caption { font-size: 14px; color: rgba(255, 255, 255, 0.9); }
+    .lb-hint { font-size: 11px; color: rgba(255, 255, 255, 0.5); }
   </style>
 </head>
 <body>
@@ -499,7 +511,7 @@
     </div>
   </div>
 
-  <!-- Gaveta de Upload corrigida para celular (iPhone e Android) -->
+  <!-- Gaveta de Upload -->
   <div class="sheet-backdrop" id="upload-sheet" onclick="if(event.target===this) fecharTudo()">
     <div class="sheet">
       <div class="handle"></div>
@@ -508,7 +520,6 @@
         <button class="icon-circle-btn" onclick="fecharTudo()">×</button>
       </div>
 
-      <!-- LABEL NATIVO ligado diretamente ao input multiple -->
       <label class="file-drop" for="fileInput" id="file-label-box">
         <span id="file-label">Toque aqui para escolher uma ou várias fotos</span>
       </label>
@@ -568,18 +579,20 @@
     </div>
   </div>
 
+  <!-- Tela Cheia (Swipe para esquerda/direita + alta qualidade sob demanda) -->
   <div id="lightbox">
     <div class="lb-top">
       <span id="lb-counter" style="font-size:14px; font-weight:600;">1 / 1</span>
       <button class="icon-circle-btn" onclick="fecharTelaCheia()">×</button>
     </div>
-    <div class="lb-img-wrap">
+    <div class="lb-img-wrap" id="lb-swipe-area">
       <button class="lb-nav lb-prev" id="lb-prev" onclick="navegarLightbox(-1)">‹</button>
-      <img id="lightbox-img" src="" alt="" />
+      <img id="lightbox-img" src="" alt="" draggable="false" />
       <button class="lb-nav lb-next" id="lb-next" onclick="navegarLightbox(1)">›</button>
     </div>
     <div class="lb-bottom">
       <div class="lb-caption" id="lightbox-caption"></div>
+      <div class="lb-hint" id="lb-swipe-hint">Deslize para o lado para ver as outras fotos</div>
       <button class="btn-danger" onclick="excluirFotoAtualLightbox()">Excluir esta foto</button>
     </div>
   </div>
@@ -590,6 +603,7 @@
     const CLIENT_ID = "1006156079127-u6h5038bpijgudcelhi709rr81hqmqoi.apps.googleusercontent.com";
     const SCOPES = "https://www.googleapis.com/auth/drive";
     const FOLDER_NAME = "MapaFotosPrivado";
+    const CACHE_KEY = "viagem_cache_meta";
 
     let accessToken = null;
     let folderId = null;
@@ -651,6 +665,23 @@
       const st = document.getElementById("gps-status");
       st.textContent = msg;
       st.className = "hint ok";
+    }
+
+    function salvarCacheLeve() {
+      try {
+        const leve = fotosCarregadas
+          .filter(f => !String(f.id).startsWith("temp_"))
+          .map(f => ({
+            id: f.id,
+            titulo: f.titulo,
+            periodo: f.periodo,
+            lat: f.lat,
+            lng: f.lng,
+            imgUrl: f.imgUrl,
+            fullUrl: null
+          }));
+        localStorage.setItem(CACHE_KEY, JSON.stringify(leve));
+      } catch {}
     }
 
     let toastTimer = null;
@@ -752,7 +783,6 @@
       }
     }
 
-    // Seleção otimizada para celular: libera a tela imediatamente sem travar no EXIF
     async function aoSelecionarFotos(event) {
       const files = Array.from(event.target.files || []);
       if (!files.length) return;
@@ -764,7 +794,6 @@
         lng: null
       }));
 
-      // Mostra no máximo 8 miniaturas no preview para não estourar a memória do celular
       const grid = document.getElementById("preview-grid");
       grid.innerHTML = "";
       arquivosSelecionados.slice(0, 8).forEach(item => {
@@ -783,7 +812,6 @@
         return;
       }
 
-      // Lê GPS apenas da primeira foto rapidamente para não travar o celular
       gpsStatus.textContent = "Verificando GPS...";
       gpsStatus.className = "hint";
       try {
@@ -822,7 +850,7 @@
         const lat = item.lat || localPadrao.lat;
         const lng = item.lng || localPadrao.lng;
         const tempId = `temp_${Date.now()}_${idx}`;
-        const objLocal = { id: tempId, titulo, periodo: dataTexto, lat, lng, imgUrl: item.url };
+        const objLocal = { id: tempId, titulo, periodo: dataTexto, lat, lng, imgUrl: item.url, fullUrl: item.url };
         fotosCarregadas.push(objLocal);
         return { file: item.file, lat, lng, objLocal };
       });
@@ -867,7 +895,7 @@
         form.append("file", item.file);
 
         try {
-          const res = await fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id", {
+          const res = await fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,thumbnailLink", {
             method: "POST",
             headers: { Authorization: `Bearer ${accessToken}` },
             body: form
@@ -875,11 +903,16 @@
           if (res.ok) {
             const created = await res.json();
             item.objLocal.id = created.id;
+            if (created.thumbnailLink) {
+              item.objLocal.imgUrl = created.thumbnailLink.replace(/=s\d+/, "=s400");
+            }
             enviadas++;
             mostrarToast(`Enviando ${enviadas}/${total}...`, true);
           }
         } catch {}
       }
+
+      salvarCacheLeve();
 
       if (enviadas === total) {
         mostrarToast(`${enviadas} ${enviadas === 1 ? "foto salva" : "fotos salvas"} ✓`, false, 2400);
@@ -908,7 +941,7 @@
       albuns = montarAlbuns(fotosCarregadas);
 
       for (const alb of albuns) {
-        const capa = alb.fotos[0].imgUrl;
+        const capa = alb.fotos[0].imgUrl || "";
         const qtd = alb.fotos.length;
         const badgeHtml = qtd > 1 ? `<div class="pin-badge">${qtd}</div>` : "";
 
@@ -932,35 +965,43 @@
       renderizarLista();
     }
 
+    // Carregamento ultrarrápido com cache no localStorage + thumbnailLink do Drive
     async function carregarFotos() {
-      fotosCarregadas = [];
-      document.getElementById("stats-badge").textContent = "...";
+      const cacheStr = localStorage.getItem(CACHE_KEY);
+      if (cacheStr) {
+        try {
+          const cached = JSON.parse(cacheStr);
+          if (Array.isArray(cached) && cached.length > 0) {
+            fotosCarregadas = cached;
+            atualizarMapaELista();
+            ajustarZoomTotal();
+          }
+        } catch {}
+      } else {
+        document.getElementById("stats-badge").textContent = "...";
+      }
 
       const q = `'${folderId}' in parents and trashed=false`;
       const res = await fetch(
-        `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(q)}&fields=files(id,name,description,appProperties)&pageSize=200`,
+        `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(q)}&fields=files(id,name,description,appProperties,thumbnailLink)&pageSize=200`,
         { headers: { Authorization: `Bearer ${accessToken}` } }
       );
       const data = await res.json();
       const files = (data.files || []).filter(f => f.appProperties?.lat && f.appProperties?.lng);
 
-      for (const file of files) {
-        const lat = parseFloat(file.appProperties.lat);
-        const lng = parseFloat(file.appProperties.lng);
-        const periodo = file.appProperties.periodo || "";
-        const titulo = file.description || file.name;
+      fotosCarregadas = files.map(file => ({
+        id: file.id,
+        titulo: file.description || file.name,
+        periodo: file.appProperties.periodo || "",
+        lat: parseFloat(file.appProperties.lat),
+        lng: parseFloat(file.appProperties.lng),
+        imgUrl: file.thumbnailLink ? file.thumbnailLink.replace(/=s\d+/, "=s400") : "",
+        fullUrl: null
+      }));
 
-        const imgRes = await fetch(`https://www.googleapis.com/drive/v3/files/${file.id}?alt=media`, {
-          headers: { Authorization: `Bearer ${accessToken}` }
-        });
-        const blob = await imgRes.blob();
-        const imgUrl = URL.createObjectURL(blob);
-
-        fotosCarregadas.push({ id: file.id, titulo, periodo, lat, lng, imgUrl });
-      }
-
+      salvarCacheLeve();
       atualizarMapaELista();
-      if (fotosCarregadas.length > 0) ajustarZoomTotal();
+      if (fotosCarregadas.length > 0 && !cacheStr) ajustarZoomTotal();
     }
 
     function abrirAlbum(alb) {
@@ -974,7 +1015,7 @@
       const grid = document.getElementById("album-grid");
       grid.innerHTML = alb.fotos.map((f, idx) => `
         <div class="album-tile" onclick="abrirLightbox(${idx})">
-          <img src="${f.imgUrl}" alt="${f.titulo}" />
+          <img src="${f.imgUrl}" alt="${f.titulo}" loading="lazy" />
         </div>
       `).join("");
 
@@ -1020,21 +1061,98 @@
       document.getElementById("upload-sheet").classList.add("open");
     }
 
+    // Lightbox + Arrastar para o lado (Swipe) + Alta resolução sob demanda
+    const lbSwipeArea = document.getElementById("lb-swipe-area");
+    const lbImg = document.getElementById("lightbox-img");
+    let touchStartX = 0;
+    let touchCurrentX = 0;
+    let isSwiping = false;
+
+    lbSwipeArea.addEventListener("touchstart", (e) => {
+      if (!albumAtual || albumAtual.fotos.length <= 1) return;
+      touchStartX = e.touches[0].clientX;
+      touchCurrentX = touchStartX;
+      isSwiping = true;
+      lbImg.style.transition = "none";
+    }, { passive: true });
+
+    lbSwipeArea.addEventListener("touchmove", (e) => {
+      if (!isSwiping) return;
+      touchCurrentX = e.touches[0].clientX;
+      const deltaX = touchCurrentX - touchStartX;
+      lbImg.style.transform = `translateX(${deltaX}px)`;
+      lbImg.style.opacity = `${Math.max(0.45, 1 - Math.abs(deltaX) / 420)}`;
+    }, { passive: true });
+
+    lbSwipeArea.addEventListener("touchend", () => {
+      if (!isSwiping) return;
+      isSwiping = false;
+      const deltaX = touchCurrentX - touchStartX;
+      lbImg.style.transition = "transform 0.22s ease, opacity 0.22s ease";
+
+      if (Math.abs(deltaX) > 55) {
+        const dir = deltaX < 0 ? 1 : -1;
+        lbImg.style.transform = `translateX(${dir < 0 ? 120 : -120}px)`;
+        lbImg.style.opacity = "0";
+        setTimeout(() => {
+          navegarLightbox(dir);
+          lbImg.style.transition = "none";
+          lbImg.style.transform = `translateX(${dir < 0 ? -90 : 90}px)`;
+          requestAnimationFrame(() => {
+            lbImg.style.transition = "transform 0.22s ease, opacity 0.22s ease";
+            lbImg.style.transform = "translateX(0)";
+            lbImg.style.opacity = "1";
+          });
+        }, 120);
+      } else {
+        lbImg.style.transform = "translateX(0)";
+        lbImg.style.opacity = "1";
+      }
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if (!document.getElementById("lightbox").classList.contains("open")) return;
+      if (e.key === "ArrowRight") navegarLightbox(1);
+      if (e.key === "ArrowLeft") navegarLightbox(-1);
+      if (e.key === "Escape") fecharTelaCheia();
+    });
+
     function abrirLightbox(index) {
       if (!albumAtual || !albumAtual.fotos.length) return;
       lbIndex = index;
+      lbImg.style.transform = "translateX(0)";
+      lbImg.style.opacity = "1";
       atualizarLightbox();
       document.getElementById("lightbox").classList.add("open");
     }
 
-    function atualizarLightbox() {
+    async function atualizarLightbox() {
       const f = albumAtual.fotos[lbIndex];
       const total = albumAtual.fotos.length;
-      document.getElementById("lightbox-img").src = f.imgUrl;
+
       document.getElementById("lb-counter").textContent = `${lbIndex + 1} / ${total}`;
       document.getElementById("lightbox-caption").textContent = f.periodo ? `${f.titulo} • ${f.periodo}` : f.titulo;
       document.getElementById("lb-prev").style.display = total > 1 ? "flex" : "none";
       document.getElementById("lb-next").style.display = total > 1 ? "flex" : "none";
+      document.getElementById("lb-swipe-hint").style.display = total > 1 ? "block" : "none";
+
+      // Mostra a miniatura na hora enquanto baixa a foto original em alta qualidade
+      lbImg.src = f.fullUrl || f.imgUrl;
+
+      if (!f.fullUrl && !String(f.id).startsWith("temp_")) {
+        try {
+          const imgRes = await fetch(`https://www.googleapis.com/drive/v3/files/${f.id}?alt=media`, {
+            headers: { Authorization: `Bearer ${accessToken}` }
+          });
+          if (imgRes.ok) {
+            const blob = await imgRes.blob();
+            f.fullUrl = URL.createObjectURL(blob);
+            if (albumAtual && albumAtual.fotos[lbIndex]?.id === f.id) {
+              lbImg.src = f.fullUrl;
+            }
+          }
+        } catch {}
+      }
     }
 
     function navegarLightbox(dir) {
@@ -1055,6 +1173,7 @@
 
       const chaveAnterior = albumAtual.key;
       fotosCarregadas = fotosCarregadas.filter(item => item.id !== f.id);
+      salvarCacheLeve();
       fecharTelaCheia();
       atualizarMapaELista();
 
@@ -1123,7 +1242,7 @@
       container.innerHTML = albuns.map((alb, i) => `
         <div class="place-item" onclick="irParaAlbum(${i})">
           <div class="place-thumb-wrap">
-            <img src="${alb.fotos[0].imgUrl}" />
+            <img src="${alb.fotos[0].imgUrl}" loading="lazy" />
             ${alb.fotos.length > 1 ? `<span class="place-count-badge">${alb.fotos.length}</span>` : ""}
           </div>
           <div class="place-info">
