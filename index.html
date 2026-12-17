@@ -282,7 +282,7 @@
 
     .more-menu {
       position: absolute; top: 42px; right: 0; z-index: 20;
-      min-width: 220px;
+      min-width: 230px;
       background: rgba(30, 41, 59, 0.98);
       border: 1px solid rgba(255, 255, 255, 0.2);
       border-radius: 16px; padding: 6px;
@@ -417,7 +417,13 @@
     .place-info strong { font-size: 15px; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #fff; }
     .place-info small { font-size: 12px; color: var(--muted); }
 
-    .pin-wrap { position: relative; width: 48px; height: 48px; cursor: pointer; }
+    /* CORRIGIDO: mantém position: absolute para o MapLibre posicionar cada pino corretamente */
+    .pin-wrap {
+      position: absolute;
+      width: 48px;
+      height: 48px;
+      cursor: pointer;
+    }
     .photo-pin {
       width: 48px; height: 48px; border-radius: 50%;
       border: 3px solid #fff;
@@ -566,7 +572,7 @@
   </div>
 
   <div id="pick-banner">
-    <span>Toque no mapa para marcar</span>
+    <span id="pick-banner-text">Toque no mapa para marcar</span>
     <button style="background:rgba(255,255,255,0.22); border:none; color:#fff; padding:6px 12px; border-radius:999px; font-weight:600; font-size:12px;" onclick="cancelarEscolhaLocal()">Cancelar</button>
   </div>
 
@@ -606,6 +612,7 @@
 
           <div class="more-menu" id="more-menu">
             <button class="menu-item" onclick="adicionarMaisNoAlbumAtual()">+ Adicionar fotos ou vídeos</button>
+            <button class="menu-item" onclick="moverAlbumAtualNoMapa()">📍 Mover local do álbum</button>
             <a class="menu-item" id="album-gmaps" href="#" target="_blank">Abrir no Google Maps</a>
           </div>
         </div>
@@ -822,13 +829,14 @@
     let itensSemLocal = [];
     let albuns = [];
     let albumAtual = null;
+    let albumParaMover = null;
     let listaLightbox = [];
     let lbIndex = 0;
     let videoBlobUrlAtual = null;
 
     let mapMarkers = [];
     let selectedLatLng = null;
-    let modoEscolhaMapa = null;
+    let modoEscolhaMapa = null; // "upload" | "unplaced" | "moveAlbum"
     let tempMarker = null;
     let searchTimer = null;
     let arquivosSelecionados = [];
@@ -877,10 +885,18 @@
     });
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "bottom-right");
 
-    map.on("click", (e) => {
+    map.on("click", async (e) => {
       if (!modoEscolhaMapa) return;
       const modo = modoEscolhaMapa;
       cancelarEscolhaLocal();
+
+      if (modo === "moveAlbum" && albumParaMover) {
+        const alb = albumParaMover;
+        albumParaMover = null;
+        await aplicarNovoLocalAoAlbum(alb, e.lngLat.lat, e.lngLat.lng);
+        return;
+      }
+
       definirLocal(e.lngLat.lat, e.lngLat.lng, "Local marcado no mapa.", modo);
       if (modo === "upload") document.getElementById("upload-sheet").classList.add("open");
       if (modo === "unplaced") {
@@ -1160,7 +1176,50 @@
     function marcarUnplacedNoMapa() {
       fecharTudo();
       modoEscolhaMapa = "unplaced";
+      document.getElementById("pick-banner-text").textContent = "Toque no mapa para marcar";
       document.getElementById("pick-banner").style.display = "flex";
+    }
+
+    function moverAlbumAtualNoMapa() {
+      if (!albumAtual) return;
+      albumParaMover = albumAtual;
+      fecharTudo();
+      modoEscolhaMapa = "moveAlbum";
+      document.getElementById("pick-banner-text").textContent = `Toque no novo local de "${albumParaMover.titulo}"`;
+      document.getElementById("pick-banner").style.display = "flex";
+    }
+
+    async function aplicarNovoLocalAoAlbum(alb, lat, lng) {
+      if (!tokenValido()) { fazerLogin(false); return; }
+      const total = alb.fotos.length;
+      mostrarToast(`Movendo "${alb.titulo}" (0/${total})...`);
+
+      let ok = 0;
+      for (const item of alb.fotos) {
+        item.lat = lat;
+        item.lng = lng;
+        if (!String(item.id).startsWith("temp_")) {
+          try {
+            const res = await fetch(`https://www.googleapis.com/drive/v3/files/${item.id}`, {
+              method: "PATCH",
+              headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
+              body: JSON.stringify({
+                appProperties: {
+                  lat: lat.toString(),
+                  lng: lng.toString()
+                }
+              })
+            });
+            if (res.ok) ok++;
+          } catch {}
+        }
+        mostrarToast(`Movendo "${alb.titulo}" (${ok}/${total})...`);
+      }
+
+      salvarCacheLeve();
+      atualizarMapaELista();
+      map.flyTo({ center: [lng, lat], zoom: Math.max(map.getZoom(), 11), duration: 750 });
+      mostrarToast(`Local de "${alb.titulo}" atualizado ✓`, 2400);
     }
 
     async function salvarLocalUnplaced() {
@@ -1258,7 +1317,7 @@
           abrirAlbum(alb);
         });
 
-        const marker = new maplibregl.Marker({ element: el })
+        const marker = new maplibregl.Marker({ element: el, anchor: "center" })
           .setLngLat([alb.lng, alb.lat])
           .addTo(map);
         mapMarkers.push(marker);
@@ -1987,11 +2046,13 @@
     function ativarEscolhaNoMapa() {
       fecharTudo();
       modoEscolhaMapa = "upload";
+      document.getElementById("pick-banner-text").textContent = "Toque no mapa para marcar";
       document.getElementById("pick-banner").style.display = "flex";
     }
 
     function cancelarEscolhaLocal() {
       modoEscolhaMapa = null;
+      albumParaMover = null;
       document.getElementById("pick-banner").style.display = "none";
     }
 
