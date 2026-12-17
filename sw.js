@@ -3,7 +3,7 @@ const STATIC_ASSETS = [
   "./",
   "./index.html",
   "./manifest.json",
-  "./app.jpg"
+  "./app.jpeg"
 ];
 
 self.addEventListener("install", (event) => {
